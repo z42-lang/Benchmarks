@@ -1,0 +1,6 @@
+namespace Repro;
+using Std.IO;
+int Main(string[] args) {
+    Console.WriteLine(args.Length);
+    return 0;
+}

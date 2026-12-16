@@ -1,0 +1,11 @@
+{
+  "id": "stdlib.list_append", "version": 1, "track": "library",
+  "references": ["stdlib/core.List.md"],
+  "unit": "append",
+  "setup": "准备 int32 值序列。",
+  "kernel": "计时内新建默认空动态列表，按顺序逐项调用标准库追加接口，不预留容量。返回列表，计时外校验完整内容。",
+  "vectors": [
+    {"input": [], "expected": []},
+    {"dataset": "integers/v1/mixed.json", "expected": [4, 0, 4, -1]}
+  ]
+}

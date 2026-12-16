@@ -1,0 +1,9 @@
+{
+  "id": "desktop", "status": "planned",
+  "systems": ["linux", "windows", "macos"],
+  "architectures": ["x86_64", "arm64"],
+  "transport": "stdio", "threads": 1,
+  "rounds": 15, "warmup_batches_min": 5, "warmup_batches_max": 30,
+  "warmup_cv_max": 0.05, "memory_warmup_batches": 5, "batch_ms_min": 100,
+  "metrics": ["cpu_ns", "wall_ns", "peak_rss_bytes"]
+}
