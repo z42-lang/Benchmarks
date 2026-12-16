@@ -6,6 +6,7 @@
 
 ## 从这里开始
 
+- [端到端运行流程](docs/pipeline.md) 说明 z42 主控如何准备版本、构建打包、执行测试并上传结构化结果。
 - [架构与测量协议](docs/architecture.md) 说明如何判断两份实现可比、如何采集及解读结果。
 - [覆盖计划](docs/coverage.md) 列出基础操作、语法机制、标准库和算法的拆分方式。
 - [示例规格](assets/spec/cases/algorithm/binary_search.json) 规定输入、执行步骤、计量单位和预期输出。
