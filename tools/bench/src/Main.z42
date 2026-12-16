@@ -14,7 +14,7 @@ void Check(bool gaps) {
     var pages = new HashSet<string>();
     var linked = new HashSet<string>();
     var ids = new HashSet<string>();
-    var root = "assets/spec/";
+    var root = "src/assets/spec/";
     var lines = File.ReadAllText(root + "reference.txt").Split("\n");
     foreach (var line in lines) {
         var page = line.Trim();
@@ -66,7 +66,9 @@ void Main() {
     else if (args.Length == 1 && args[0] == "probe") Toolchains("", true);
     else if (args.Length == 2 && args[0] == "probe") Toolchains(args[1], true);
     else if (args.Length == 2 && args[0] == "fetch") Toolchains(args[1], false);
-    else Require(false, "usage: check [--gaps] | list | probe [id] | fetch <id>");
+    else if (args.Length == 1 && args[0] == "smoke") Smoke();
+    else if (args.Length == 2 && args[0] == "report") SmokeReport(args[1]);
+    else Require(false, "usage: check [--gaps] | list | probe [id] | fetch <id> | smoke | report <run-id>");
 }
 
 void CheckRelativePath(string path) {
@@ -83,7 +85,7 @@ JsonValue VectorInput(JsonValue vector, string id) {
     var path = vector.Get("dataset").AsString();
     CheckRelativePath(path);
     Require(path.EndsWith(".json"), id + " expected JSON dataset");
-    var file = "assets/datasets/" + path;
+    var file = "src/assets/datasets/" + path;
     Require(File.Exists(file), id + " missing " + file);
     return JsonValue.Parse(File.ReadAllText(file));
 }

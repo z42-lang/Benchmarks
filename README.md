@@ -2,14 +2,14 @@
 
 在相同工作量下，分别回答两个问题：z42 相对 C# 和 Python 消耗多少 CPU 时间？需要多少内存？首期目标为桌面端 z42 SDK、.NET 11（C#）与 CPython，后续扩展到移动端、嵌入式 Linux、RTOS 和裸机。
 
-当前是架构与规格阶段。仓库提供覆盖清单、四个示范用例、平台配置和离线检查工具。尚无可运行的语言实现、性能采样或排名。
+目前可在 Linux x64 上运行三语言整数求和冒烟测试，并从本地归档重建报告。其余三个示范用例已提供规格。正式多轮统计和排名仍在规划中。
 
 ## 从这里开始
 
 - [端到端运行流程](docs/pipeline.md) 说明 z42 主控如何准备版本、构建打包、执行测试并上传结构化结果。
 - [架构与测量协议](docs/architecture.md) 说明如何判断两份实现可比、如何采集及解读结果。
 - [覆盖计划](docs/coverage.md) 列出基础操作、语法机制、标准库和算法的拆分方式。
-- [示例规格](assets/spec/cases/algorithm/binary_search.json) 规定输入、执行步骤、计量单位和预期输出。
+- [示例规格](src/assets/spec/cases/algorithm/binary_search.json) 规定输入、执行步骤、计量单位和预期输出。
 
 仓库工具统一使用 z42。在仓库根目录使用 z42 SDK 0.9.0 运行以下命令。
 
@@ -22,22 +22,36 @@ z42 run tools/bench -- check --gaps
 
 使用 `z42 run tools/bench -- list` 列出版本，使用 `z42 run tools/bench -- fetch cpython-3.14.11` 下载并校验指定版本。当前下载清单适用于 Linux x64。详见[版本管理与嵌入设计](docs/toolchains.md)和[工具使用与 SDK 反馈](tools/bench/README.md)。
 
+## 运行第一个用例
+
+在 Linux x64 仓库根目录准备 [smoke 配置](profiles/linux-x64.smoke.json) 指定的四个包。需有 z42 SDK、tar、uname、getconf 和可读的 procfs。代理下载还需 curl。已准备好的包可以跳过 fetch。
+
+```sh
+z42 run tools/bench -- fetch z42-0.9.0-nightly-20261216
+z42 run tools/bench -- fetch dotnet-sdk-11.0.101
+z42 run tools/bench -- fetch dotnet-runtime-11.0.1
+z42 run tools/bench -- fetch cpython-3.14.11
+z42 run tools/bench -- smoke
+```
+
+z42 nightly 地址会滚动。若发布物已变化，请使用[锁文件对应的离线归档](docs/toolchains.md)或核对并同步更新锁文件和 smoke 配置。
+
+运行成功后查看 `artifacts/smoke-<UUID>/report.md`。用 `z42 run tools/bench -- report smoke-<UUID>` 从原始记录重建报告，参数为运行目录名。详见[采样范围与精度](tools/bench/README.md)。
+
 ## 目录约定
 
 ```text
-assets/                      各语言共享的测试资源
-  spec/                      检查器读取的测试规格
-    reference.txt            z42 语言和标准库文档索引快照
-    cases/<领域>/<名称>.json 跨语言用例定义与校验向量
-  datasets/                  可复用的输入数据、预期输出和数据集清单
-docs/                        架构、测量口径与实施顺序
-implementations/
+src/                         基准用例与语言工程
+  assets/
+    spec/                    用例定义、校验向量和参考清单
+    datasets/                跨语言共享输入、预期输出和数据集清单
   z42/                       z42 工程
   csharp/                    .NET 工程
   python/                    CPython 包
+docs/                        架构、测量口径与实施顺序
 profiles/                    目标配置、采样策略和工具链版本锁文件
 tools/
-  bench/                     z42 命令行工具、规格检查、版本管理和测试调度设计
+  bench/                     z42 命令行工具、规格检查、版本管理和测试调度
   repros/                    SDK 问题的最小复现
 artifacts/                   本地生成，忽略提交
   toolchains/                SDK 和运行时的下载包及解压目录
@@ -45,6 +59,6 @@ artifacts/                   本地生成，忽略提交
   <run-id>/                  测试环境、原始样本与报告
 ```
 
-共享输入和预期输出按[数据集约定](assets/datasets/README.md)维护，各语言读取同一份数据。
+共享输入和预期输出按[数据集约定](src/assets/datasets/README.md)维护，各语言读取同一份数据。
 
 新增用例时先冻结规格和答案，再按相同相对路径补齐三种实现。新增语言只增加工程和适配器，新增设备只增加目标后端和配置。用例 ID 不含语言、执行引擎或平台名。

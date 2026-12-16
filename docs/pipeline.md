@@ -2,7 +2,7 @@
 
 目标是让开发机、CI 和设备实验室共用一个 z42 入口。主控在开发机或 CI 上运行，设备只执行已打包的测试任务。上传失败时可直接使用本地结果。
 
-**当前实现**包括 `check`、`list`、`fetch <id>` 和 `probe [id]`。它们支持规格及小型共享样例检查、Linux x64 版本下载和探测。以下流水线、文件格式和其余命令是设计草案，尚未实现。
+**当前实现**包括 `check`、`list`、`fetch <id>`、`probe [id]`、`smoke` 和 `report <run-id>`。Linux x64 的 [整数求和冒烟测试](../tools/bench/README.md) 已支持本地构建、验算、单轮采样和报告重建。以下流水线、文件格式和其余命令是设计草案，尚未实现。
 
 ## 一次运行的流程
 
@@ -29,10 +29,10 @@
 ## 哪些内容共享
 
 - **所有工具代码用 z42**。版本解析、构建调度、代码生成、打包、设备控制、采样编排、统计、报告和上传统一放在 `tools/bench`。允许调用 SDK 编译器、系统解包程序与厂商烧录工具。使用参数数组调用，记录脱敏后的版本及参数。仓库不另写各语言的调度脚本。
-- **同一份数据与协议**。用例 ID、版本、单位、算法约束及正确性向量来自 [assets/spec](../assets/spec/)。固定输入和数据清单来自 [assets/datasets](../assets/datasets/)。主控可从同一份协议生成不同语言的请求类型、注册表和最小入口，产物放入 `artifacts/`。规范与验算逻辑只维护一份。
+- **同一份数据与协议**。用例 ID、版本、单位、算法约束及正确性向量来自 [src/assets/spec](../src/assets/spec/)。固定输入和数据清单来自 [src/assets/datasets](../src/assets/datasets/)。主控可从同一份协议生成不同语言的请求类型、注册表和最小入口，产物放入 `artifacts/`。规范与验算逻辑只维护一份。
 - **每种语言独立实现被测行为**。各工程保留内核、必要的类型转换、计时边界和输出消费。等价实现组不得把核心计算转交给同一个原生库。原生库调用进入类库组并记录提供者。一个批次只跨一次进程或宿主边界，避免逐次调用的通信开销进入内核时间。
 
-例如 [整数求和](../assets/spec/cases/basic/int_sum.json) 与 [列表追加](../assets/spec/cases/stdlib/list_append.json) 共享 [mixed.json](../assets/datasets/integers/v1/mixed.json)。前者期望 7，后者期望完整数组。输入可以复用，答案和计量单位由各自规格决定。
+例如 [整数求和](../src/assets/spec/cases/basic/int_sum.json) 与 [列表追加](../src/assets/spec/cases/stdlib/list_append.json) 共享 [mixed.json](../src/assets/datasets/integers/v1/mixed.json)。前者期望 7，后者期望完整数组。输入可以复用，答案和计量单位由各自规格决定。
 
 ## 构建、嵌入与设备打包
 

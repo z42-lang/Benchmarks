@@ -1,0 +1,55 @@
+namespace Bench;
+using Std.IO;
+using Std.Json;
+using Std.Crypto;
+
+// Only the archived manifest, input and samples are needed for replay.
+void SmokeReport(string run) {
+    CheckRelativePath(run);
+    Require(run.StartsWith("smoke-") && !run.Contains("/"), "expected smoke run ID");
+    var dir = "artifacts/" + run + "/";
+    var plan = JsonValue.Parse(File.ReadAllText(dir + "manifest.json"));
+    Require(plan.Get("format").AsLong() == 1 && plan.Get("run").AsString() == run, "unexpected smoke manifest");
+    Require(plan.Get("input_sha256").AsString() == Sha256.HashHex(File.ReadAllBytes(dir + "input.json")), "input changed");
+    long hz = plan.Get("ticks_per_second").AsLong();
+    long loops = plan.Get("iterations").AsLong();
+    long ops = plan.Get("elements").AsLong() * loops;
+    long checksum = plan.Get("expected").AsLong() * (loops + plan.Get("warmup").AsLong());
+    Require(hz > 0 && ops > 0, "bad manifest");
+    var rows = JsonValue.OfObject();
+    foreach (var line in File.ReadAllText(dir + "samples.jsonl").Split("\n")) {
+        if (line.Trim() == "") continue;
+        var row = JsonValue.Parse(line);
+        var id = row.Get("request_id").AsString();
+        Require(id == row.Get("language").AsString() + "-" + row.Get("phase").AsString(), id);
+        Require(!rows.ContainsKey(id) && row.Get("status").AsString() == "ok", "failed or duplicate " + id);
+        rows.Set(id, row);
+    }
+    Require(rows.Count() == 3 * (plan.Get("vector_count").AsLong() + 2), "unexpected sample count");
+    var text = "# basic.int_sum · Linux x64 冒烟测试\n\n每个计时轮处理 " + ops.ToString()
+        + " 个元素。单次采样仅验证流程，不用于排名。CPU 每秒 " + hz.ToString()
+        + " 个时钟刻度，低于 10 个刻度时不换算耗时。峰值取独立内存轮的 VmHWM。\n\n"
+        + "| 版本 | 墙钟 ns | CPU 刻度 | CPU ns（估算） | 峰值 RSS 字节 |\n|---|---:|---:|---:|---:|\n";
+    foreach (var language in ["z42", "csharp", "python"]) {
+        for (int i = 0; i < plan.Get("vector_count").AsLong(); i++) {
+            Require(rows.ContainsKey(language + "-verify-" + i.ToString()), "missing verification");
+        }
+        foreach (var phase in ["timing", "memory"]) {
+            var key = language + "-" + phase;
+            Require(rows.ContainsKey(key), "missing " + key);
+            var row = rows.Get(key);
+            Require(row.Get("ops").AsLong() == ops && row.Get("checksum").AsLong() == checksum, "invalid " + key);
+        }
+        var timing = rows.Get(language + "-timing");
+        long ticks = timing.Get("cpu_ticks").AsLong();
+        long wall = timing.Get("wall_ns").AsLong();
+        long peak = rows.Get(language + "-memory").Get("peak_rss_bytes").AsLong();
+        Require(ticks >= 0 && wall > 0 && peak > 0, "invalid metrics");
+        var cpu = ticks < 10 ? "精度不足" : (ticks * 1000000000 / hz).ToString();
+        var version = plan.Get(language == "csharp" ? "dotnet" : language).AsString();
+        text += "| " + version + " | " + wall.ToString() + " | " + ticks.ToString()
+            + " | " + cpu + " | " + peak.ToString() + " |\n";
+    }
+    File.WriteAllText(dir + "report.md", text);
+    Console.WriteLine(text);
+}
