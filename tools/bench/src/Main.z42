@@ -14,15 +14,16 @@ void Check(bool gaps) {
     var pages = new HashSet<string>();
     var linked = new HashSet<string>();
     var ids = new HashSet<string>();
-    var lines = File.ReadAllText("spec/reference.txt").Split("\n");
+    var root = "docs/spec/";
+    var lines = File.ReadAllText(root + "reference.txt").Split("\n");
     foreach (var line in lines) {
         var page = line.Trim();
         if (page != "" && !page.StartsWith("#")) pages.Add(page);
     }
-    foreach (var path in Directory.EnumerateRecursive("spec/cases")) {
+    foreach (var path in Directory.EnumerateRecursive(root + "cases")) {
         if (!path.EndsWith(".json")) continue;
         var id = path.Replace("\\", "/").Replace("/", ".").Replace(".json", "");
-        var spec = JsonValue.Parse(File.ReadAllText("spec/cases/" + path));
+        var spec = JsonValue.Parse(File.ReadAllText(root + "cases/" + path));
         Require(spec.Get("id").AsString() == id && !ids.Contains(id), path);
         ids.Add(id);
         var version = spec.Get("version");

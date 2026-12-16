@@ -8,7 +8,7 @@
 
 - [架构与测量协议](docs/architecture.md) 说明如何判断两份实现可比、如何采集及解读结果。
 - [覆盖计划](docs/coverage.md) 列出基础操作、语法机制、标准库和算法的拆分方式。
-- [示例规格](spec/cases/algorithm/binary_search.json) 规定输入、执行步骤、计量单位和预期输出。
+- [示例规格](docs/spec/cases/algorithm/binary_search.json) 规定输入、执行步骤、计量单位和预期输出。
 
 仓库工具统一使用 z42。在仓库根目录使用 z42 SDK 0.9.0 运行以下命令。
 
@@ -24,9 +24,10 @@ z42 run tools/bench -- check --gaps
 ## 目录约定
 
 ```text
-spec/
-  reference.txt              z42 语言和标准库文档索引快照
-  cases/<领域>/<名称>.json   跨语言唯一的用例定义与校验向量
+docs/                        架构、测量口径与实施顺序
+  spec/                      检查器读取的测试规格
+    reference.txt            z42 语言和标准库文档索引快照
+    cases/<领域>/<名称>.json 跨语言用例定义与校验向量
 implementations/
   z42/                       z42 工程
   csharp/                    .NET 工程
@@ -35,7 +36,6 @@ profiles/                    目标配置、采样策略和工具链版本锁文
 tools/
   bench/                     z42 命令行工具、规格检查、版本管理和测试调度设计
   repros/                    SDK 问题的最小复现
-docs/                        架构、口径与实施顺序
 artifacts/                   本地生成，忽略提交
   toolchains/                SDK 和运行时的下载包及解压目录
   <run-id>/                  测试环境、原始样本与报告
