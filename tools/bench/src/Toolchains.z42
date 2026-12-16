@@ -1,0 +1,80 @@
+namespace Bench;
+using Std.IO;
+using Std.Net.Http;
+using Std.Json;
+using Std.Crypto;
+
+void Fetch(JsonValue item) {
+    var url = item.Get("url").AsString();
+    Require(url.StartsWith("https://"), "HTTPS required");
+    bool use512 = item.ContainsKey("sha512");
+    var hash = item.Get(use512 ? "sha512" : "sha256").AsString();
+    Require(hash.Length == (use512 ? 128 : 64), "bad digest");
+    for (int i = 0; i < hash.Length; i++) Require("0123456789abcdef".Contains(hash.Substring(i, 1)), "bad digest");
+    var root = "artifacts/toolchains/" + hash;
+    var archive = root + ".tar.gz";
+    Directory.Create("artifacts/toolchains");
+    var source = archive;
+    if (!File.Exists(archive)) {
+        source = archive + ".part";
+        if (Environment.GetEnvironmentVariable("HTTPS_PROXY", "") != "" || Environment.GetEnvironmentVariable("https_proxy", "") != "") {
+            new Process("curl").Arg("-fsSL").Arg("--proto").Arg("=https").Arg("--output").Arg(source).Arg(url).Run().EnsureSuccess();
+        } else {
+            var client = new HttpClient();
+            client.SetMaxRedirects(5);
+            client.SetTimeout(120000);
+            client.SetAutoDecompress(false);
+            var response = sync client.Get(url);
+            client.Dispose();
+            Require(response.StatusCode == 200, "HTTP " + response.StatusCode.ToString());
+            File.WriteAllBytesAtomic(source, response.Body);
+        }
+    }
+    var bytes = File.ReadAllBytes(source);
+    var actual = use512 ? Sha512.HashHex(bytes) : Sha256.HashHex(bytes);
+    Require(actual == hash, "checksum mismatch: " + source);
+    if (source != archive) File.Move(source, archive);
+    if (!Directory.Exists(root)) {
+        var stage = root + ".staging";
+        Require(!Directory.Exists(stage), "staging directory exists: " + stage);
+        Directory.Create(stage);
+        new Process("tar").Arg("-xzf").Arg(archive).Arg("-C").Arg(stage).Run().EnsureSuccess();
+        File.Move(stage, root);
+    }
+    Probe(item, root);
+}
+
+void Toolchains(string id, bool inspect) {
+    var packages = JsonValue.Parse(File.ReadAllText("toolchains/linux-x64.lock.json"));
+    for (int i = 0; i < packages.Length(); i++) {
+        var item = packages.At(i);
+        var name = item.Get("id").AsString();
+        if (inspect) {
+            var key = item.ContainsKey("sha512") ? "sha512" : "sha256";
+            Probe(item, "artifacts/toolchains/" + item.Get(key).AsString());
+        } else if (id == "") Console.WriteLine(name);
+        else if (id == name) {
+            Fetch(item);
+            return;
+        }
+    }
+    Require(id == "", "unknown package: " + id);
+}
+
+void Probe(JsonValue item, string root) {
+    var entry = root + "/" + item.Get("entry").AsString();
+    Require(File.Exists(entry), "missing " + entry);
+    var result = new Process(entry).Arg(item.Get("probe").AsString())
+        .Env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+        .EnvRemove("PYTHONHOME").EnvRemove("PYTHONPATH").Run();
+    result.EnsureSuccess();
+    var actual = result.Stdout.Trim();
+    var expected = item.Get("expected").AsString();
+    Require(actual == expected || actual.StartsWith(expected + " ["), "unexpected version: " + actual);
+    Console.WriteLine(expected + " " + entry);
+    if (item.ContainsKey("library")) {
+        var path = root + "/" + item.Get("library").AsString();
+        Require(File.Exists(path), "missing " + path);
+        Console.WriteLine("  library " + path);
+    }
+}

@@ -1,0 +1,68 @@
+namespace Bench;
+using Std.IO;
+using Std.Collections;
+using Std.Json;
+
+void Require(bool ok, string message) {
+    if (!ok) {
+        Console.WriteLine("ERROR: " + message);
+        Environment.Exit(1);
+    }
+}
+
+void Check(bool gaps) {
+    var pages = new HashSet<string>();
+    var linked = new HashSet<string>();
+    var ids = new HashSet<string>();
+    var lines = File.ReadAllText("spec/reference.txt").Split("\n");
+    foreach (var line in lines) {
+        var page = line.Trim();
+        if (page != "" && !page.StartsWith("#")) pages.Add(page);
+    }
+    foreach (var path in Directory.EnumerateRecursive("spec/cases")) {
+        if (!path.EndsWith(".json")) continue;
+        var id = path.Replace("\\", "/").Replace("/", ".").Replace(".json", "");
+        var spec = JsonValue.Parse(File.ReadAllText("spec/cases/" + path));
+        Require(spec.Get("id").AsString() == id && !ids.Contains(id), path);
+        ids.Add(id);
+        var version = spec.Get("version");
+        Require(version.IsLong() && version.AsLong() > 0, id + " version");
+        var track = spec.Get("track").AsString();
+        Require(track == "matched" || track == "library" || track == "optimized", id + " track");
+        foreach (var key in ["unit", "setup", "kernel"]) {
+            Require(spec.Get(key).AsString().Trim() != "", id + " " + key);
+        }
+        var refs = spec.Get("references");
+        Require(refs.IsArray() && refs.Length() > 0, id + " references");
+        for (int i = 0; i < refs.Length(); i++) {
+            var page = refs.At(i).AsString();
+            Require(pages.Contains(page), page);
+            linked.Add(page);
+        }
+        var vectors = spec.Get("vectors");
+        Require(vectors.IsArray() && vectors.Length() > 0, id + " vectors");
+        for (int i = 0; i < vectors.Length(); i++) {
+            var v = vectors.At(i);
+            var answer = Oracle(id, v.Get("input"));
+            Require(JsonValue.Stringify(answer) == JsonValue.Stringify(v.Get("expected")), id + " vector " + i.ToString());
+        }
+    }
+    Require(ids.Count == 4, "case inventory");
+    Console.WriteLine(ids.Count.ToString() + " specs verified, " + linked.Count.ToString() + "/" + pages.Count.ToString() + " reference pages linked");
+    if (gaps) {
+        foreach (var line in lines) {
+            var page = line.Trim();
+            if (pages.Contains(page) && !linked.Contains(page)) Console.WriteLine(page);
+        }
+    }
+}
+
+void Main() {
+    var args = Environment.GetCommandLineArgs();
+    if (args.Length == 1 && args[0] == "check") Check(false);
+    else if (args.Length == 2 && args[0] == "check" && args[1] == "--gaps") Check(true);
+    else if (args.Length == 1 && args[0] == "list") Toolchains("", false);
+    else if (args.Length == 1 && args[0] == "probe") Toolchains("", true);
+    else if (args.Length == 2 && args[0] == "fetch") Toolchains(args[1], false);
+    else Require(false, "usage: check [--gaps] | list | probe | fetch <id>");
+}

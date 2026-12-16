@@ -1,0 +1,6 @@
+{
+  "id": "mcu", "status": "template",
+  "transport": "serial", "threads": 1,
+  "board": null, "clock_hz": null, "ram_bytes": null, "flash_bytes": null,
+  "metrics": ["cycles", "stack_peak_bytes", "heap_peak_bytes", "static_ram_bytes", "flash_bytes"]
+}

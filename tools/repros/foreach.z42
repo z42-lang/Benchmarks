@@ -1,0 +1,6 @@
+namespace Repro;
+using Std.IO;
+void Main() {
+    var hash = "c186";
+    foreach (var c in hash) Console.WriteLine(c.ToString());
+}

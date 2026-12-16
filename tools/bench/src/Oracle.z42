@@ -1,0 +1,36 @@
+namespace Bench;
+using Std.Json;
+
+// Independent answers for small correctness vectors only.
+JsonValue Oracle(string id, JsonValue data) {
+    if (id == "algorithm.binary_search") {
+        var a = data.Get("a");
+        var q = data.Get("q");
+        var result = JsonValue.OfArray();
+        for (int i = 1; i < a.Length(); i++) {
+            Require(a.At(i-1).AsLong() <= a.At(i).AsLong(), id + " unsorted input");
+        }
+        for (int i = 0; i < q.Length(); i++) {
+            long count = 0;
+            for (int j = 0; j < a.Length(); j++) {
+                if (a.At(j).AsLong() < q.At(i).AsLong()) count++;
+            }
+            result.Add(JsonValue.OfLong(count));
+        }
+        return result;
+    }
+    Require(data.IsArray(), id);
+    if (id == "stdlib.list_append") return data;
+    Require(id == "basic.int_sum" || id == "language.virtual_call", id + " missing oracle");
+    long total = 0;
+    for (int i = 0; i < data.Length(); i++) {
+        long n = data.At(i).AsLong();
+        if (id == "language.virtual_call") {
+            Require(n == 0 || n == 1, id + " invalid tag");
+            total += 1 - 2 * n;
+        } else {
+            total += n;
+        }
+    }
+    return JsonValue.OfLong(total);
+}

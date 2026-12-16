@@ -1,0 +1,12 @@
+{
+  "id": "language.virtual_call", "version": 1, "track": "matched",
+  "references": ["language/dispatch.md", "language/inheritance.md"],
+  "unit": "call",
+  "setup": "创建两个子类实例，按输入标签 0 和 1 预建基类引用序列。限制序列长度小于 2^30。",
+  "kernel": "令 x 为 0，依次调用接收者的可覆盖实例方法 step(x)，用返回值更新 x。两个实现分别返回 x+1 和 x-1。返回最终 x。禁止循环内判断标签。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"input": [1, 1, 0], "expected": -1},
+    {"input": [0, 1, 0], "expected": 1}
+  ]
+}

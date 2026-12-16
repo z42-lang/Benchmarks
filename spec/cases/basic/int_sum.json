@@ -1,0 +1,12 @@
+{
+  "id": "basic.int_sum", "version": 1, "track": "matched",
+  "references": ["language/types.md", "language/operators.md"],
+  "unit": "element",
+  "setup": "准备有符号整数序列，所有元素和任意前缀和均在 int32 范围内。",
+  "kernel": "从 0 开始按索引正序逐项相加，返回总和。禁止内置 sum、切片及手动向量化。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"input": [2147483647, -2147483648, 1], "expected": 0},
+    {"input": [7, -2, 4], "expected": 9}
+  ]
+}
