@@ -1,0 +1,7 @@
+[project]
+name = "candidate"
+version = "0.1.0"
+kind = "exe"
+
+[sources]
+include = ["Main.z42", "cases/**/*.z42"]

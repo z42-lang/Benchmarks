@@ -8,7 +8,7 @@
 
 ## 共享正确性样例
 
-`check` 支持两种输入方式。向量必须提供 `expected`，并在内联 `input` 和文件引用 `dataset` 中选择一个。文件路径相对 `assets/datasets/`，使用正斜线，文件内容为一个完整 JSON 值。
+`check` 支持两种输入方式。向量必须提供 `expected`，并在内联 `input` 和文件引用 `dataset` 中选择一个。文件路径相对 `src/assets/datasets/`，使用正斜线，文件内容为一个完整 JSON 值。
 
 例如 [mixed.json](integers/v1/mixed.json) 是仓库内手写的 UTF-8 整数数组。求和与列表追加读取相同输入，各自验证自己的答案。
 

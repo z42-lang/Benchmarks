@@ -1,0 +1,133 @@
+namespace Bench;
+using Std.IO;
+using Std.Json;
+using Std.Crypto;
+
+string Installed(JsonValue packages, string id) {
+    for (int i = 0; i < packages.Length(); i++) {
+        var item = packages.At(i);
+        if (item.Get("id").AsString() != id) continue;
+        var root = "artifacts/toolchains/" + Digest(item);
+        Require(Directory.Exists(root), "run fetch " + id + " first");
+        Probe(item, root);
+        return root + "/" + item.Get("entry").AsString();
+    }
+    Require(false, "unknown package " + id);
+    return "";
+}
+
+Process Dotnet(string path) {
+    var home = Environment.GetCurrentDirectory() + "/artifacts/dotnet-home";
+    return new Process(path).Env("HOME", home).Env("DOTNET_CLI_HOME", home)
+        .Env("DOTNET_NOLOGO", "1").Env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+        .Env("DOTNET_ROLL_FORWARD", "Disable").Timeout(120000);
+}
+
+JsonValue BuildCandidates(JsonValue plan, string dir) {
+    var packages = ReadLock();
+    var paths = JsonValue.OfObject();
+    foreach (var key in ["z42", "dotnet_sdk", "dotnet", "python"]) {
+        var path = Installed(packages, plan.Get(key).AsString());
+        paths.Set(key, JsonValue.OfString(path));
+    }
+    var z = new Process(paths.Get("z42").AsString()).Arg("build").Arg("src/z42")
+        .Arg("--release").Timeout(120000).Run();
+    File.WriteAllText(dir + "build-z42.log", z.Stdout + z.Stderr);
+    z.EnsureSuccess();
+    paths.Set("framework", JsonValue.OfString(plan.Get("dotnet").AsString().Replace("dotnet-runtime-", "")));
+    var cs = Dotnet(paths.Get("dotnet_sdk").AsString()).Arg("build").Arg("src/csharp")
+        .Arg("-c").Arg("Release").Arg("-p:NuGetAudit=false").Arg("--disable-build-servers").Run();
+    File.WriteAllText(dir + "build-csharp.log", cs.Stdout + cs.Stderr);
+    cs.EnsureSuccess();
+    return paths;
+}
+
+Process Candidate(JsonValue paths, string language) {
+    if (language == "z42") {
+        var sdk = Path.GetDirectoryName(paths.Get("z42").AsString());
+        return new Process(sdk + "/bin/z42vm").Arg("src/z42/artifacts/release/dist/candidate.zpkg").Arg("--");
+    }
+    if (language == "csharp") {
+        return Dotnet(paths.Get("dotnet").AsString()).Arg("--fx-version").Arg(paths.Get("framework").AsString())
+            .Arg("src/csharp/bin/Release/net11.0/Candidate.dll");
+    }
+    Require(language == "python", language);
+    return new Process(paths.Get("python").AsString()).Arg("-IBS").Arg("src/python/main.py");
+}
+
+void Sample(JsonValue paths, string language, string dir, string file, string phase,
+            int size, long expected, int loops, int warmup) {
+    var id = language + "-" + phase;
+    var child = Candidate(paths, language).Arg(dir + file).Arg(loops.ToString())
+        .Arg(warmup.ToString()).Timeout(120000).Run();
+    if (child.ExitCode != 0) {
+        File.WriteAllText(dir + id + ".log", child.Stdout + child.Stderr);
+        child.EnsureSuccess();
+    }
+    var result = JsonValue.Parse(child.Stdout);
+    bool correct = result.Get("checksum").AsLong() == expected * (loops + warmup)
+        && result.Get("ops").AsLong() == size * loops;
+    result.Set("language", JsonValue.OfString(language));
+    result.Set("phase", JsonValue.OfString(phase));
+    result.Set("request_id", JsonValue.OfString(id));
+    result.Set("status", JsonValue.OfString(correct ? "ok" : "wrong_answer"));
+    File.AppendAllText(dir + "samples.jsonl", JsonValue.Stringify(result) + "\n");
+    Require(correct, id + " wrong answer or operation count");
+    if (phase == "timing") {
+        Require(result.Get("wall_ns").AsLong() > 0 && result.Get("cpu_ticks").AsLong() >= 0, id + " invalid timer");
+    }
+    if (phase == "memory") Require(result.Get("peak_rss_bytes").AsLong() > 0, id + " missing VmHWM");
+}
+
+void Smoke() {
+    Check(false);
+    var platform = new Process("uname").Arg("-sm").Run();
+    platform.EnsureSuccess();
+    Require(platform.Stdout.Trim() == "Linux x86_64", "smoke requires Linux x64");
+    var plan = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
+    Require(plan.Get("case").AsString() == "basic.int_sum", "unsupported smoke case");
+    var spec = JsonValue.Parse(File.ReadAllText("src/assets/spec/cases/basic/int_sum.json"));
+    var run = "smoke-" + Guid.NewGuid().ToString();
+    var dir = "artifacts/" + run + "/";
+    Directory.Create(dir);
+    Console.WriteLine(dir);
+    var paths = BuildCandidates(plan, dir);
+    var hz = new Process("getconf").Arg("CLK_TCK").Run();
+    hz.EnsureSuccess();
+    plan.Set("ticks_per_second", JsonValue.OfLong(Int64.Parse(hz.Stdout.Trim())));
+    plan.Set("paths", paths);
+    plan.Set("version", spec.Get("version"));
+    plan.Set("run", JsonValue.OfString(run));
+    plan.Set("platform", JsonValue.OfString(platform.Stdout.Trim()));
+    plan.Set("format", JsonValue.OfLong(1));
+    var vectors = spec.Get("vectors");
+    plan.Set("vector_count", JsonValue.OfLong(vectors.Length()));
+    for (int i = 0; i < vectors.Length(); i++) {
+        var vector = vectors.At(i);
+        var input = VectorInput(vector, "basic.int_sum");
+        var phase = "verify-" + i.ToString();
+        var file = phase + ".json";
+        File.WriteAllText(dir + file, JsonValue.Stringify(input));
+        foreach (var language in ["z42", "csharp", "python"]) {
+            Sample(paths, language, dir, file, phase, input.Length(), vector.Get("expected").AsLong(), 1, 0);
+        }
+    }
+    var data = JsonValue.OfArray();
+    int size = (int)plan.Get("elements").AsLong();
+    int loops = (int)plan.Get("iterations").AsLong();
+    int warmup = (int)plan.Get("warmup").AsLong();
+    Require(size > 0 && size <= 1000000 && loops > 0 && loops <= 2147483647 / size && warmup >= 0 && warmup < 1000000, "bad workload");
+    for (int i = 0; i < size; i++) data.Add(JsonValue.OfLong((i * 73 + 19) % 251 - 125));
+    long expected = Oracle("basic.int_sum", data).AsLong();
+    File.WriteAllText(dir + "input.json", JsonValue.Stringify(data));
+    plan.Set("expected", JsonValue.OfLong(expected));
+    plan.Set("input_sha256", JsonValue.OfString(Sha256.HashHex(File.ReadAllBytes(dir + "input.json"))));
+    File.WriteAllText(dir + "manifest.json", JsonValue.StringifyPretty(plan));
+    foreach (var phase in ["timing", "memory"]) {
+        foreach (var language in ["z42", "csharp", "python"]) {
+            Sample(paths, language, dir, "input.json", phase, size, expected, loops, warmup);
+        }
+    }
+    SmokeReport(run);
+    Console.WriteLine("Smoke passed: " + dir);
+}

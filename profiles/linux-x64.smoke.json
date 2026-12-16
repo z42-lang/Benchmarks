@@ -1,0 +1,10 @@
+{
+  "case": "basic.int_sum",
+  "z42": "z42-0.9.0-nightly-20261216",
+  "dotnet_sdk": "dotnet-sdk-11.0.101",
+  "dotnet": "dotnet-runtime-11.0.1",
+  "python": "cpython-3.14.11",
+  "elements": 8192,
+  "iterations": 32768,
+  "warmup": 32
+}

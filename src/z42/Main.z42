@@ -1,0 +1,41 @@
+namespace Candidate;
+using Std.IO;
+using Std.Json;
+using Std.Time;
+
+// Linux stat fields 14 and 15 start at index 11 after the command name.
+long CpuTicks() {
+    var stat = File.ReadAllText("/proc/self/stat");
+    var fields = stat.Substring(stat.LastIndexOf(")") + 2).Split(" ");
+    return Int64.Parse(fields[11]) + Int64.Parse(fields[12]);
+}
+
+long PeakBytes() {
+    foreach (var line in File.ReadAllText("/proc/self/status").Split("\n")) {
+        if (line.StartsWith("VmHWM:")) return Int64.Parse(line.Substring(6).Trim().Split(" ")[0]) * 1024;
+    }
+    return -1;
+}
+
+void Main() {
+    var args = Environment.GetCommandLineArgs();
+    var input = JsonValue.Parse(File.ReadAllText(args[0]));
+    int[] values = new int[input.Length()];
+    for (int i = 0; i < values.Length; i++) values[i] = (int)input.At(i).AsLong();
+    int loops = Int32.Parse(args[1]);
+    int warmup = Int32.Parse(args[2]);
+    long checksum = 0;
+    for (int i = 0; i < warmup; i++) checksum += IntSum(values);
+    long before = CpuTicks();
+    var watch = Stopwatch.StartNew();
+    for (int i = 0; i < loops; i++) checksum += IntSum(values);
+    long elapsed = watch.Elapsed().TotalNanoseconds();
+    long cpu = CpuTicks() - before;
+    var result = JsonValue.OfObject();
+    result.Set("checksum", JsonValue.OfLong(checksum));
+    result.Set("ops", JsonValue.OfLong(values.Length * loops));
+    result.Set("wall_ns", JsonValue.OfLong(elapsed));
+    result.Set("cpu_ticks", JsonValue.OfLong(cpu));
+    result.Set("peak_rss_bytes", JsonValue.OfLong(PeakBytes()));
+    Console.WriteLine(JsonValue.Stringify(result));
+}
