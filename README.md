@@ -2,7 +2,7 @@
 
 在相同工作量下，分别回答两个问题：z42 相对 C# 和 Python 消耗多少 CPU 时间？需要多少内存？首期目标为桌面端 z42 SDK、.NET 11（C#）与 CPython，后续扩展到移动端、嵌入式 Linux、RTOS 和裸机。
 
-目前可在 Linux x64 上运行三语言整数求和冒烟测试，并从本地归档重建报告。其余三个示范用例已提供规格。正式多轮统计和排名仍在规划中。
+Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重建。正式多轮统计和排名仍在规划中。
 
 ## 从这里开始
 
@@ -22,7 +22,7 @@ z42 run tools/bench -- check --gaps
 
 使用 `z42 run tools/bench -- list` 列出版本，使用 `z42 run tools/bench -- fetch cpython-3.14.11` 下载并校验指定版本。当前下载清单适用于 Linux x64。详见[版本管理与嵌入设计](docs/toolchains.md)和[工具使用与 SDK 反馈](tools/bench/README.md)。
 
-## 运行第一个用例
+## 运行桌面冒烟测试
 
 在 Linux x64 仓库根目录准备 [smoke 配置](profiles/linux-x64.smoke.json) 指定的四个包。需有 z42 SDK、tar、uname、getconf 和可读的 procfs。代理下载还需 curl。已准备好的包可以跳过 fetch。
 
@@ -33,6 +33,15 @@ z42 run tools/bench -- fetch dotnet-runtime-11.0.1
 z42 run tools/bench -- fetch cpython-3.14.11
 z42 run tools/bench -- smoke
 ```
+
+默认一次构建，运行下表全部用例。也可用 `z42 run tools/bench -- smoke algorithm.binary_search` 只运行指定 ID。
+
+| 用例 ID | 测试行为 | 逻辑操作单位 |
+|---|---|---|
+| `basic.int_sum` | 顺序整数求和 | 元素 |
+| `language.virtual_call` | 两个子类实例的虚方法分派 | 调用 |
+| `stdlib.list_append` | 从空列表逐项追加，包含扩容 | 追加 |
+| `algorithm.binary_search` | 手写二分查找第一个不小于目标的位置 | 查询 |
 
 z42 nightly 地址会滚动。若发布物已变化，请使用[锁文件对应的离线归档](docs/toolchains.md)或核对并同步更新锁文件和 smoke 配置。
 

@@ -2,43 +2,52 @@ namespace Bench;
 using Std.IO;
 using Std.Json;
 using Std.Crypto;
+using Std.Collections;
 
-// Only the archived manifest, input and samples are needed for replay.
-void SmokeReport(string run) {
-    CheckRelativePath(run);
-    Require(run.StartsWith("smoke-") && !run.Contains("/"), "expected smoke run ID");
-    var dir = "artifacts/" + run + "/";
-    var plan = JsonValue.Parse(File.ReadAllText(dir + "manifest.json"));
-    Require(plan.Get("format").AsLong() == 1 && plan.Get("run").AsString() == run, "unexpected smoke manifest");
-    Require(plan.Get("input_sha256").AsString() == Sha256.HashHex(File.ReadAllBytes(dir + "input.json")), "input changed");
+// Format 1 contains a single scalar case at the root. Format 2 stores a
+// separate input and sample stream per case and archives verification answers.
+string CaseReport(JsonValue plan, JsonValue config, string root, bool legacy) {
+    var name = config.Get("case").AsString();
+    CheckRelativePath(name);
+    Require(!name.Contains("/"), "invalid case ID");
+    var dir = legacy ? root : root + name + "/";
+    var prefix = legacy ? "" : name + "-";
+    Require(config.Get("input_sha256").AsString() == Sha256.HashHex(File.ReadAllBytes(dir + "input.json")), name + " input changed");
     long hz = plan.Get("ticks_per_second").AsLong();
-    long loops = plan.Get("iterations").AsLong();
-    long ops = plan.Get("elements").AsLong() * loops;
-    long checksum = plan.Get("expected").AsLong() * (loops + plan.Get("warmup").AsLong());
-    Require(hz > 0 && ops > 0, "bad manifest");
+    long loops = config.Get("iterations").AsLong();
+    long size = config.Get("elements").AsLong();
+    long warmup = config.Get("warmup").AsLong();
+    long count = legacy ? config.Get("vector_count").AsLong() : config.Get("checks").Length();
+    Require(hz > 0 && size > 0 && loops > 0 && count > 0 && warmup >= 0, "bad manifest");
     var rows = JsonValue.OfObject();
     foreach (var line in File.ReadAllText(dir + "samples.jsonl").Split("\n")) {
         if (line.Trim() == "") continue;
         var row = JsonValue.Parse(line);
         var id = row.Get("request_id").AsString();
-        Require(id == row.Get("language").AsString() + "-" + row.Get("phase").AsString(), id);
-        Require(!rows.ContainsKey(id) && row.Get("status").AsString() == "ok", "failed or duplicate " + id);
-        rows.Set(id, row);
+        var key = row.Get("language").AsString() + "-" + row.Get("phase").AsString();
+        Require(id == prefix + key && (legacy || row.Get("case").AsString() == name), id);
+        Require(!rows.ContainsKey(key) && row.Get("status").AsString() == "ok", "failed or duplicate " + id);
+        rows.Set(key, row);
     }
-    Require(rows.Count() == 3 * (plan.Get("vector_count").AsLong() + 2), "unexpected sample count");
-    var text = "# basic.int_sum · Linux x64 冒烟测试\n\n每个计时轮处理 " + ops.ToString()
-        + " 个元素。单次采样仅验证流程，不用于排名。CPU 每秒 " + hz.ToString()
-        + " 个时钟刻度，低于 10 个刻度时不换算耗时。峰值取独立内存轮的 VmHWM。\n\n"
+    Require(rows.Count() == 3 * (count + 2), name + " unexpected sample count");
+    var unit = legacy ? "element" : config.Get("unit").AsString();
+    var track = legacy ? "matched" : config.Get("track").AsString();
+    var text = "## " + name + " · " + track + "\n\n每轮工作量（" + unit + "）为 " + (size * loops).ToString()
+        + "。CPU 每秒 " + hz.ToString() + " 个时钟刻度。\n\n"
         + "| 版本 | 墙钟 ns | CPU 刻度 | CPU ns（估算） | 峰值 RSS 字节 |\n|---|---:|---:|---:|---:|\n";
     foreach (var language in ["z42", "csharp", "python"]) {
-        for (int i = 0; i < plan.Get("vector_count").AsLong(); i++) {
-            Require(rows.ContainsKey(language + "-verify-" + i.ToString()), "missing verification");
+        for (int i = 0; i < count; i++) {
+            var key = language + "-verify-" + i.ToString();
+            Require(rows.ContainsKey(key), "missing " + prefix + key);
+            if (!legacy) {
+                var check = config.Get("checks").At(i);
+                Require(Matches(rows.Get(key), check.Get("expected"), check.Get("elements").AsLong(), 1, 0), "invalid " + prefix + key);
+            }
         }
         foreach (var phase in ["timing", "memory"]) {
             var key = language + "-" + phase;
-            Require(rows.ContainsKey(key), "missing " + key);
-            var row = rows.Get(key);
-            Require(row.Get("ops").AsLong() == ops && row.Get("checksum").AsLong() == checksum, "invalid " + key);
+            Require(rows.ContainsKey(key), "missing " + prefix + key);
+            Require(Matches(rows.Get(key), config.Get("expected"), size, loops, warmup), "invalid " + prefix + key);
         }
         var timing = rows.Get(language + "-timing");
         long ticks = timing.Get("cpu_ticks").AsLong();
@@ -49,6 +58,30 @@ void SmokeReport(string run) {
         var version = plan.Get(language == "csharp" ? "dotnet" : language).AsString();
         text += "| " + version + " | " + wall.ToString() + " | " + ticks.ToString()
             + " | " + cpu + " | " + peak.ToString() + " |\n";
+    }
+    return text + "\n";
+}
+
+void SmokeReport(string run) {
+    CheckRelativePath(run);
+    Require(run.StartsWith("smoke-") && !run.Contains("/"), "expected smoke run ID");
+    var dir = "artifacts/" + run + "/";
+    var plan = JsonValue.Parse(File.ReadAllText(dir + "manifest.json"));
+    long format = plan.Get("format").AsLong();
+    Require((format == 1 || format == 2) && plan.Get("run").AsString() == run, "unexpected smoke manifest");
+    var text = "# Linux x64 冒烟测试\n\n单次采样仅验证流程，不用于排名。CPU 低于 10 个刻度时不换算耗时。峰值取独立内存轮的 VmHWM。\n\n";
+    if (format == 1) {
+        text += CaseReport(plan, plan, dir, true);
+    } else {
+        var cases = plan.Get("cases");
+        Require(cases.Length() > 0, "empty report");
+        var seen = new HashSet<string>();
+        for (int i = 0; i < cases.Length(); i++) {
+            var name = cases.At(i).Get("case").AsString();
+            Require(!seen.Contains(name), "duplicate case " + name);
+            seen.Add(name);
+            text += CaseReport(plan, cases.At(i), dir, false);
+        }
     }
     File.WriteAllText(dir + "report.md", text);
     Console.WriteLine(text);
