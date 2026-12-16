@@ -14,7 +14,7 @@ void Check(bool gaps) {
     var pages = new HashSet<string>();
     var linked = new HashSet<string>();
     var ids = new HashSet<string>();
-    var root = "docs/spec/";
+    var root = "assets/spec/";
     var lines = File.ReadAllText(root + "reference.txt").Split("\n");
     foreach (var line in lines) {
         var page = line.Trim();
