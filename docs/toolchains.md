@@ -9,8 +9,8 @@
 | 包 | 版本来源 | 角色 |
 |---|---|---|
 | z42 SDK 0.9.0 | [官方 nightly 和 SHA256SUMS](https://github.com/z42-lang/z42/releases/tag/nightly) | 候选编译器、VM 与 libz42 |
-| .NET SDK 10.0.405 | [微软发布清单](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json) | C# 构建器 |
-| .NET Runtime 10.0.16 | 同一清单中的 runtime 包 | 独立启动 dotnet 与 hostfxr |
+| .NET SDK 11.0.101 | [微软发布清单](https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json) | C# 构建器 |
+| .NET Runtime 11.0.1 | 同一清单中的 runtime 包 | 独立启动 dotnet 与 hostfxr |
 | CPython 3.13.18、3.14.11 | [Astral 预构建发行包](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) | 分别提供解释器、标准库和 libpython |
 
 CPython 使用第三方可搬移构建，报告保留发行来源、构建标志与 ABI。默认不加入系统 PATH。添加版本时核对发布方摘要与目标架构，再审查锁文件差异。nightly 地址会滚动，摘要变化时拒绝安装。应留存旧包，或将 URL 指向相同摘要的不可变镜像。不能用同名新包覆盖历史版本。
