@@ -45,7 +45,7 @@ void Fetch(JsonValue item) {
 }
 
 void Toolchains(string id, bool inspect) {
-    var packages = JsonValue.Parse(File.ReadAllText("toolchains/linux-x64.lock.json"));
+    var packages = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.lock.json"));
     for (int i = 0; i < packages.Length(); i++) {
         var item = packages.At(i);
         var name = item.Get("id").AsString();

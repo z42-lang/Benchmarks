@@ -31,14 +31,14 @@ implementations/
   z42/                       z42 工程
   csharp/                    .NET 工程
   python/                    CPython 包
-harness/
-  adapters/                  语言工具链、构建和启动
-  targets/                   部署、计时、资源计量与回收
-profiles/                    目标能力、采样策略和资源预算
-toolchains/                  按平台锁定的多版本下载清单
-tools/bench/                 z42 命令行工具、规格检查与版本管理
+profiles/                    目标配置、采样策略和工具链版本锁文件
+tools/
+  bench/                     z42 命令行工具、规格检查、版本管理和测试调度设计
+  repros/                    SDK 问题的最小复现
 docs/                        架构、口径与实施顺序
-artifacts/<run-id>/          本地生成的环境、原始样本与报告，忽略提交
+artifacts/                   本地生成，忽略提交
+  toolchains/                SDK 和运行时的下载包及解压目录
+  <run-id>/                  测试环境、原始样本与报告
 ```
 
 新增用例时先冻结规格和答案，再按相同相对路径补齐三种实现。新增语言只增加工程和适配器，新增设备只增加目标后端和配置。用例 ID 不含语言、执行引擎或平台名。
