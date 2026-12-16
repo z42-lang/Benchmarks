@@ -17,9 +17,11 @@ CPython 使用第三方可搬移构建，报告保留发行来源、构建标志
 
 ## 已实现的准备流程
 
+list、fetch 和 probe 在访问安装目录前统一校验锁文件，包括包名唯一性、HTTPS 地址、相对路径和摘要格式。
+
 1. 在仓库根目录执行 `z42 run tools/bench -- list`，然后对所选 ID 分别执行 `z42 run tools/bench -- fetch <id>`。例如先后下载 cpython-3.13.18 和 cpython-3.14.11 即可并存。
 2. 下载至 artifacts/toolchains/<摘要>.tar.gz.part，校验后改名为 .tar.gz。已有归档会重新校验，也可按同一命名预置离线包。解压至同级 .staging，完成后移至摘要目录，再调用指定入口核对版本并检查库路径。对同一摘要串行操作，中断后检查并移走遗留的 .staging 再重试。
-3. 下载全部条目后运行 `z42 run tools/bench -- probe`。该命令检查入口版本和文件存在性，不重新校验安装目录内容。缓存限可信本机使用。下载与探测均不计入基准成绩。
+3. 用 `z42 run tools/bench -- probe dotnet-runtime-11.0.1` 单独验证某个包，无需安装其余版本。下载全部条目后可运行 `z42 run tools/bench -- probe`。该命令检查入口版本和文件存在性，不重新校验安装目录内容。缓存限可信本机使用。下载与探测均不计入基准成绩。
 
 ## 嵌入协议（待实现）
 

@@ -8,7 +8,7 @@
 | check --gaps | 同时输出未关联页面 |
 | list | 列出 Linux x64 锁定包 |
 | fetch 包名 | 按锁文件下载、校验、解压并探测一个版本 |
-| probe | 离线检查全部锁定版本和库路径，首个缺失项会终止检查 |
+| probe [包名] | 只探测指定包的版本和库路径。省略包名时检查全部锁定包，首个缺失项会终止检查 |
 
 有 HTTPS_PROXY 或 https_proxy 时由 z42 通过 Std.IO.Process 调用系统 curl，否则走 Std.Net.Http。解包调用系统 tar。仓库没有 Python、Shell 或 C# 编写的辅助脚本。当前云环境只实测了代理下载路径。摘要使用 Std.Crypto，整包读入内存，较大 SDK 会占用较多主机内存。下载与校验只在准备阶段执行。
 

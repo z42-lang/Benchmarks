@@ -6,4 +6,18 @@
 - 大型数据只提交清单，记录来源或生成器版本、种子、规模、分布及 SHA-256。下载或生成的文件放在仓库根目录下的 `artifacts/datasets/`，不提交 Git。
 - 比较前核对输入摘要，报告记录数据集版本和摘要。除专门测试读取或解析的用例外，数据准备在计时外完成。
 
-当前 `check` 仅检查规格及其内联样例。外部数据集的加载和校验将在接入性能测试时实现。
+## 共享正确性样例
+
+`check` 支持两种输入方式。向量必须提供 `expected`，并在内联 `input` 和文件引用 `dataset` 中选择一个。文件路径相对 `assets/datasets/`，使用正斜线，文件内容为一个完整 JSON 值。
+
+例如 [mixed.json](integers/v1/mixed.json) 是仓库内手写的 UTF-8 整数数组。求和与列表追加读取相同输入，各自验证自己的答案。
+
+```json
+{"dataset": "integers/v1/mixed.json", "expected": 7}
+```
+
+```json
+{"dataset": "integers/v1/mixed.json", "expected": [4, 0, 4, -1]}
+```
+
+当前仅支持小型 JSON 样例。大型数据集的下载、生成与摘要校验仍在规划中。

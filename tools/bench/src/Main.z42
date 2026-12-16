@@ -44,11 +44,11 @@ void Check(bool gaps) {
         Require(vectors.IsArray() && vectors.Length() > 0, id + " vectors");
         for (int i = 0; i < vectors.Length(); i++) {
             var v = vectors.At(i);
-            var answer = Oracle(id, v.Get("input"));
+            var answer = Oracle(id, VectorInput(v, id));
             Require(JsonValue.Stringify(answer) == JsonValue.Stringify(v.Get("expected")), id + " vector " + i.ToString());
         }
     }
-    Require(ids.Count == 4, "case inventory");
+    Require(ids.Count > 0, "no case specifications found");
     Console.WriteLine(ids.Count.ToString() + " specs verified, " + linked.Count.ToString() + "/" + pages.Count.ToString() + " reference pages linked");
     if (gaps) {
         foreach (var line in lines) {
@@ -64,6 +64,26 @@ void Main() {
     else if (args.Length == 2 && args[0] == "check" && args[1] == "--gaps") Check(true);
     else if (args.Length == 1 && args[0] == "list") Toolchains("", false);
     else if (args.Length == 1 && args[0] == "probe") Toolchains("", true);
+    else if (args.Length == 2 && args[0] == "probe") Toolchains(args[1], true);
     else if (args.Length == 2 && args[0] == "fetch") Toolchains(args[1], false);
-    else Require(false, "usage: check [--gaps] | list | probe | fetch <id>");
+    else Require(false, "usage: check [--gaps] | list | probe [id] | fetch <id>");
+}
+
+void CheckRelativePath(string path) {
+    Require(!path.Contains("\\") && !path.Contains(":"), "invalid path: " + path);
+    foreach (var part in path.Split("/")) {
+        Require(part != "" && part != "." && part != "..", "invalid path: " + path);
+    }
+}
+
+JsonValue VectorInput(JsonValue vector, string id) {
+    Require(vector.ContainsKey("expected"), id + " missing expected");
+    Require(vector.ContainsKey("input") != vector.ContainsKey("dataset"), id + " requires input or dataset");
+    if (vector.ContainsKey("input")) return vector.Get("input");
+    var path = vector.Get("dataset").AsString();
+    CheckRelativePath(path);
+    Require(path.EndsWith(".json"), id + " expected JSON dataset");
+    var file = "assets/datasets/" + path;
+    Require(File.Exists(file), id + " missing " + file);
+    return JsonValue.Parse(File.ReadAllText(file));
 }

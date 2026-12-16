@@ -36,4 +36,4 @@
 
 ## 新增规格
 
-文件路径决定 ID。填写 version、track、references、unit、setup、kernel 和非空 vectors。每个向量包含 input 与 expected。把独立验算函数加入 [检查器](../tools/bench/src/Oracle.z42) 的 Oracle 函数，并同步更新 Main.z42 中的用例清单检查。优先覆盖空输入、边界、重复和异常路径。正式接入时附数据生成规则、所需能力、结果编码及容差。评审时逐行核对三方热循环、隐式复制、库调用和输出消费，再允许纳入对比。
+文件路径决定 ID。填写 version、track、references、unit、setup、kernel 和非空 vectors。每个向量提供 expected，输入使用 input 或[共享数据集](../assets/datasets/README.md)的 dataset 引用。把独立验算函数加入 [检查器](../tools/bench/src/Oracle.z42) 的 Oracle 函数。检查器递归发现规格，遇到无对应验算函数的用例会失败。优先覆盖空输入、边界、重复和异常路径。正式接入时附数据生成规则、所需能力、结果编码及容差。评审时逐行核对三方热循环、隐式复制、库调用和输出消费，再允许纳入对比。

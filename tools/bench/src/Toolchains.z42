@@ -3,14 +3,41 @@ using Std.IO;
 using Std.Net.Http;
 using Std.Json;
 using Std.Crypto;
+using Std.Collections;
+
+string Digest(JsonValue item) {
+    return item.Get(item.ContainsKey("sha512") ? "sha512" : "sha256").AsString();
+}
+
+JsonValue ReadLock() {
+    var packages = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.lock.json"));
+    Require(packages.IsArray() && packages.Length() > 0, "empty package lock");
+    var names = new HashSet<string>();
+    for (int i = 0; i < packages.Length(); i++) {
+        var item = packages.At(i);
+        var name = item.Get("id").AsString();
+        Require(name.Trim() != "" && !names.Contains(name), "empty or duplicate package: " + name);
+        names.Add(name);
+        Require(item.Get("url").AsString().StartsWith("https://"), name + " HTTPS required");
+        CheckRelativePath(item.Get("entry").AsString());
+        if (item.ContainsKey("library")) CheckRelativePath(item.Get("library").AsString());
+        Require(item.Get("expected").AsString().Trim() != "", name + " missing version");
+        Require(item.Get("probe").AsString().Trim() != "", name + " missing probe");
+        bool use512 = item.ContainsKey("sha512");
+        Require(use512 != item.ContainsKey("sha256"), name + " expected one digest");
+        var hash = Digest(item);
+        Require(hash.Length == (use512 ? 128 : 64), name + " bad digest length");
+        for (int j = 0; j < hash.Length; j++) {
+            Require("0123456789abcdef".Contains(hash.Substring(j, 1)), name + " bad digest");
+        }
+    }
+    return packages;
+}
 
 void Fetch(JsonValue item) {
     var url = item.Get("url").AsString();
-    Require(url.StartsWith("https://"), "HTTPS required");
     bool use512 = item.ContainsKey("sha512");
-    var hash = item.Get(use512 ? "sha512" : "sha256").AsString();
-    Require(hash.Length == (use512 ? 128 : 64), "bad digest");
-    for (int i = 0; i < hash.Length; i++) Require("0123456789abcdef".Contains(hash.Substring(i, 1)), "bad digest");
+    var hash = Digest(item);
     var root = "artifacts/toolchains/" + hash;
     var archive = root + ".tar.gz";
     Directory.Create("artifacts/toolchains");
@@ -45,15 +72,16 @@ void Fetch(JsonValue item) {
 }
 
 void Toolchains(string id, bool inspect) {
-    var packages = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.lock.json"));
+    var packages = ReadLock();
     for (int i = 0; i < packages.Length(); i++) {
         var item = packages.At(i);
         var name = item.Get("id").AsString();
+        if (id != "" && name != id) continue;
         if (inspect) {
-            var key = item.ContainsKey("sha512") ? "sha512" : "sha256";
-            Probe(item, "artifacts/toolchains/" + item.Get(key).AsString());
+            Probe(item, "artifacts/toolchains/" + Digest(item));
+            if (id != "") return;
         } else if (id == "") Console.WriteLine(name);
-        else if (id == name) {
+        else {
             Fetch(item);
             return;
         }

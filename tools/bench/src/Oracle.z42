@@ -1,11 +1,21 @@
 namespace Bench;
 using Std.Json;
 
+void CheckInts(JsonValue values, string id) {
+    Require(values.IsArray(), id + " expected array");
+    for (int i = 0; i < values.Length(); i++) {
+        var value = values.At(i);
+        Require(value.IsLong() && value.AsLong() >= -2147483648 && value.AsLong() <= 2147483647, id + " expected int32");
+    }
+}
+
 // Independent answers for small correctness vectors only.
 JsonValue Oracle(string id, JsonValue data) {
     if (id == "algorithm.binary_search") {
         var a = data.Get("a");
         var q = data.Get("q");
+        CheckInts(a, id);
+        CheckInts(q, id);
         var result = JsonValue.OfArray();
         for (int i = 1; i < a.Length(); i++) {
             Require(a.At(i-1).AsLong() <= a.At(i).AsLong(), id + " unsorted input");
@@ -19,7 +29,7 @@ JsonValue Oracle(string id, JsonValue data) {
         }
         return result;
     }
-    Require(data.IsArray(), id);
+    CheckInts(data, id);
     if (id == "stdlib.list_append") return data;
     Require(id == "basic.int_sum" || id == "language.virtual_call", id + " missing oracle");
     long total = 0;
@@ -30,6 +40,7 @@ JsonValue Oracle(string id, JsonValue data) {
             total += 1 - 2 * n;
         } else {
             total += n;
+            Require(total >= -2147483648 && total <= 2147483647, id + " int32 prefix overflow");
         }
     }
     return JsonValue.OfLong(total);
