@@ -6,9 +6,9 @@ Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重�
 
 ## 按提交查看结果
 
-[平台首页](https://z42-lang.github.io/Benchmarks/) · [多平台设计与接入](docs/platforms.md)
+[平台首页](https://z42-lang.github.io/benchmarks/) · [多平台设计与接入](docs/platforms.md)
 
-[打开 Benchmarks 工作流](https://github.com/z42-lang/Benchmarks/actions/workflows/benchmarks.yml) · [查看 main 提交记录](https://github.com/z42-lang/Benchmarks/actions/workflows/benchmarks.yml?query=branch%3Amain)
+[打开 Benchmarks 工作流](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml) · [查看 main 提交记录](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml?query=branch%3Amain)
 
 1. 在提交或 PR 的 Checks 里打开 **Benchmarks → benchmark**，进入该次运行的 **Summary**，直接查看四项对比表。报告中标注了实际测试的 Git SHA。
 2. 在 **Artifacts** 下载对应的 `benchmarks-<SHA>`，解压后打开 `report.html`，点击“查看三轮趋势”进入 `history.html`。下载需要登录 GitHub，报告包保留 30 天。
@@ -19,7 +19,7 @@ z42 run tools/bench -- prepare-ci
 z42 run tools/bench -- ci
 ```
 
-CI 每轮轮换三种语言的执行顺序，分别取三轮 CPU、墙钟时间和峰值内存的中位数。共享主机可能不同，跨提交波动需在固定机器复测。GitHub 仓库文件页显示 HTML 源码，启用 [自动发布](tools/bench/README.md#提交报告与自动发布) 后，main 测试通过即可在线查看 [最新交互报告](https://z42-lang.github.io/Benchmarks/report.html)。
+CI 每轮轮换三种语言的执行顺序，分别取三轮 CPU、墙钟时间和峰值内存的中位数。共享主机可能不同，跨提交波动需在固定机器复测。GitHub 仓库文件页显示 HTML 源码，启用 [自动发布](tools/bench/README.md#提交报告与自动发布) 后，main 测试通过即可在线查看 [最新交互报告](https://z42-lang.github.io/benchmarks/report.html)。
 
 ## 查看对比结果
 

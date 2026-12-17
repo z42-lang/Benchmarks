@@ -94,8 +94,8 @@
 
 工作流上传 report.html、history.html、report.md 和 summary.json，不上传工具链、原始输入或完整日志。HTML 之间使用相对链接，请放在同一目录。运行 ci 前请确认工作区与要测量的提交一致，本地有未提交修改时 Git SHA 无法完整描述源码。
 
-**首次启用**请在 [Settings → Pages](https://github.com/z42-lang/Benchmarks/settings/pages) 将 Source 设为 GitHub Actions。无需创建仓库变量。若此时 main 已完成测试，在 [Benchmarks](https://github.com/z42-lang/Benchmarks/actions/workflows/benchmarks.yml) 选择 Run workflow → main 即可补发。
+**首次启用**请在 [Settings → Pages](https://github.com/z42-lang/benchmarks/settings/pages) 将 Source 设为 GitHub Actions。无需创建仓库变量。若此时 main 已完成测试，在 [Benchmarks](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml) 选择 Run workflow → main 即可补发。
 
-main 每次推送或手动运行成功后自动发布 [最新报告](https://z42-lang.github.io/Benchmarks/report.html)。工作流先核对报告中的提交和轮数，部署前再确认提交仍为 main 最新版本。只有发布任务获得 Pages 写权限。PR 和其他分支只验证页面并提供下载。历史提交仍通过对应的 Actions 运行查看。
+main 每次推送或手动运行成功后自动发布 [最新报告](https://z42-lang.github.io/benchmarks/report.html)。工作流先核对报告中的提交和轮数，部署前再确认提交仍为 main 最新版本。只有发布任务获得 Pages 写权限。PR 和其他分支只验证页面并提供下载。历史提交仍通过对应的 Actions 运行查看。
 
 未开启 Pages 时，main 检查提示设置入口并保留下载包。需要暂停发布可将仓库 Actions 变量 `BENCHMARK_PAGES` 设为 `false`，现有页面会保留。删除变量后恢复自动发布。
