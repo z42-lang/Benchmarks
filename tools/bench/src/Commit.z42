@@ -4,7 +4,7 @@ using Std.Json;
 
 void PrepareCI() {
     var plan = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
-    foreach (var key in ["ci_z42", "dotnet_sdk", "dotnet", "python"]) {
+    foreach (var key in ["z42", "dotnet_sdk", "dotnet", "python"]) {
         Toolchains(plan.Get(key).AsString(), false);
     }
 }
@@ -36,6 +36,7 @@ JsonValue Aggregate(JsonValue runs, string revision) {
     var report = JsonValue.OfObject();
     report.Set("format", JsonValue.OfLong(1));
     report.Set("commit", JsonValue.OfString(revision));
+    if (runs.At(0).ContainsKey("z42_sha256")) report.Set("z42_sha256", runs.At(0).Get("z42_sha256"));
     report.Set("platform", runs.At(0).Get("platform"));
     report.Set("target", JsonValue.OfString("linux-x64"));
     report.Set("ticks_per_second", runs.At(0).Get("ticks_per_second"));
@@ -80,7 +81,7 @@ void CommitReport() {
     var profile = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
     var runs = JsonValue.OfArray();
     for (int i = 0; i < 3; i++) {
-        var id = RunSmoke("", profile.Get("ci_z42").AsString(), i);
+        var id = RunSmoke("", profile.Get("z42").AsString(), i);
         var run = VerifiedSummary(id);
         if (i > 0) Comparable(runs.At(0), run);
         runs.Add(run);

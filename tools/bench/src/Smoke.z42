@@ -25,6 +25,12 @@ Process Dotnet(string path) {
 
 JsonValue BuildCandidates(JsonValue plan, string dir) {
     var packages = ReadLock();
+    if (plan.Get("z42").AsString() == "z42-nightly") {
+        var nightly = NightlyLock();
+        packages.Add(nightly);
+        plan.Set("z42_version", JsonValue.OfString(nightly.Get("expected").AsString() + " nightly"));
+        plan.Set("z42_sha256", nightly.Get("sha256"));
+    }
     var paths = JsonValue.OfObject();
     foreach (var key in ["z42", "dotnet_sdk", "dotnet", "python"]) {
         var path = Installed(packages, plan.Get(key).AsString());

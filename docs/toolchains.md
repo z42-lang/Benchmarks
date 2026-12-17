@@ -2,21 +2,22 @@
 
 ## 版本分离
 
-主控 SDK、候选构建器与候选运行时是三个独立角色。主控固定使用已验证的 z42 SDK，记录自身版本与摘要。测试新版 z42 时只替换候选。所有仓库工具，包括数据生成、版本管理、调度、指标、报告、平台后端和复现程序，均使用 z42 开发。C# 和 Python 代码仅放在对应的被测工程中。
+主控 SDK、候选构建器与候选运行时是三个独立角色。默认使用最新 nightly。CI 主控和候选共享一次解析出的 SDK。所有仓库工具，包括数据生成、版本管理、调度、指标、报告、平台后端和复现程序，均使用 z42 开发。C# 和 Python 代码仅放在对应的被测工程中。
 
 [Linux x64 锁文件](../profiles/linux-x64.lock.json) 每项记录唯一 ID、URL、SHA-256 或 SHA-512、相对入口、版本探测参数、预期输出和可选的嵌入库路径。以下为实际验证的首批版本，可按同一结构添加更多版本。
 
 | 包 | 版本来源 | 角色 |
 |---|---|---|
-| z42 SDK 0.8.0 | [官方稳定版](https://github.com/z42-lang/z42/releases/tag/v0.8.0) | CI 主控和 CI 候选 |
-| z42 SDK 0.9.0 | [官方 nightly 和 SHA256SUMS](https://github.com/z42-lang/z42/releases/tag/nightly) | 候选编译器、VM 与 libz42 |
+| z42 SDK nightly | [官方 nightly 和 GitHub 资产摘要](https://github.com/z42-lang/z42/releases/tag/nightly) | CI 主控、候选编译器、VM 与 libz42 |
 | .NET SDK 11.0.101 | [微软发布清单](https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json) | C# 构建器 |
 | .NET Runtime 11.0.1 | 同一清单中的 runtime 包 | 独立启动 dotnet 与 hostfxr |
 | CPython 3.13.18、3.14.11 | [Astral 预构建发行包](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) | 分别提供解释器、标准库和 libpython |
 
-CPython 使用第三方可搬移构建，报告保留发行来源、构建标志与 ABI。默认不加入系统 PATH。添加版本时核对发布方摘要与目标架构，再审查锁文件差异。nightly 地址会滚动，摘要变化时拒绝安装。应留存旧包，或将 URL 指向相同摘要的不可变镜像。不能用同名新包覆盖历史版本。
+CPython 使用第三方可搬移构建，报告保留发行来源、构建标志与 ABI。默认不加入系统 PATH。添加版本时核对发布方摘要与目标架构，再审查锁文件差异。nightly 地址会滚动。，摘要变化时拒绝安装。应留存旧包，或将 URL 指向相同摘要的不可变镜像。不能用同名新包覆盖历史版本。
 
 ## 已实现的准备流程
+
+每次 `prepare-ci` 或 `fetch z42-nightly` 通过官方 nightly 的 Linux x64 资产解析 SHA-256。CI 引导步骤将本次校验值传给 z42，避免重新解析时发布物已更新。下载、解压和版本探测成功后原子写入 `artifacts/toolchains/nightly.json`。每轮按此摘要定位 SDK，版本显示在报告中，`summary.json` 记录 `z42_sha256`。本地复测可从缓存复用同一构建。缺少摘要或校验失败时停止，不回退到稳定版。
 
 list、fetch 和 probe 在访问安装目录前统一校验锁文件，包括包名唯一性、HTTPS 地址、相对路径和摘要格式。
 

@@ -1,0 +1,54 @@
+namespace Bench;
+using Std.IO;
+using Std.Json;
+
+void CheckNightlyHash(string hash) {
+    Require(hash.Length == 64, "missing nightly SHA-256");
+    for (int i = 0; i < hash.Length; i++) {
+        Require("0123456789abcdef".Contains(hash.Substring(i, 1)), "invalid nightly SHA-256");
+    }
+}
+
+string LatestDigest() {
+    // CI already verified the bootstrap archive. Reuse that exact build even
+    // if the rolling release changes between bootstrap and the three rounds.
+    var bootstrap = Environment.GetEnvironmentVariable("Z42_NIGHTLY_SHA256", "");
+    if (bootstrap != "") return bootstrap;
+    var response = new Process("curl").Arg("-fsSL").Arg("--retry").Arg("3").Arg("--max-time").Arg("60")
+        .Arg("https://api.github.com/repos/z42-lang/z42/releases/tags/nightly").Run();
+    response.EnsureSuccess();
+    var assets = JsonValue.Parse(response.Stdout).Get("assets");
+    for (int i = 0; i < assets.Length(); i++) {
+        var asset = assets.At(i);
+        if (asset.Get("name").AsString() == "z42-sdk-nightly-linux-x64.tar.gz") {
+            var digest = asset.Get("digest").AsString();
+            Require(digest.StartsWith("sha256:"), "missing release digest");
+            return digest.Substring(7, digest.Length - 7);
+        }
+    }
+    Require(false, "nightly Linux x64 asset not found");
+    return "";
+}
+
+JsonValue NightlyLock() {
+    var path = "artifacts/toolchains/nightly.json";
+    Require(File.Exists(path), "run fetch z42-nightly first");
+    var item = JsonValue.Parse(File.ReadAllText(path));
+    CheckNightlyHash(item.Get("sha256").AsString());
+    Require(item.Get("id").AsString() == "z42-nightly" && item.Get("entry").AsString() == "z42", "invalid nightly lock");
+    return item;
+}
+
+void FetchNightly() {
+    var hash = LatestDigest();
+    CheckNightlyHash(hash);
+    var item = JsonValue.OfObject();
+    item.Set("id", JsonValue.OfString("z42-nightly"));
+    item.Set("url", JsonValue.OfString("https://github.com/z42-lang/z42/releases/download/nightly/z42-sdk-nightly-linux-x64.tar.gz"));
+    item.Set("sha256", JsonValue.OfString(hash));
+    item.Set("entry", JsonValue.OfString("z42"));
+    item.Set("library", JsonValue.OfString("native/libz42.so"));
+    item.Set("probe", JsonValue.OfString("--version"));
+    Fetch(item);
+    File.WriteAllTextAtomic("artifacts/toolchains/nightly.json", JsonValue.StringifyPretty(item));
+}

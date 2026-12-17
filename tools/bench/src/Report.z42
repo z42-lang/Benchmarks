@@ -77,6 +77,7 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
         metric.Set("peak_mib", JsonValue.OfDouble((double)peak / 1048576.0));
         metrics.Set(language, metric);
         var version = plan.Get(language == "csharp" ? "dotnet" : language).AsString();
+        if (language == "z42" && plan.ContainsKey("z42_version")) version = plan.Get("z42_version").AsString();
         metric.Set("version", JsonValue.OfString(version));
     }
     return item;
@@ -106,6 +107,7 @@ JsonValue VerifiedSummary(string run) {
     var index = JsonValue.OfObject();
     index.Set("format", JsonValue.OfLong(1));
     index.Set("run", plan.Get("run"));
+    if (plan.ContainsKey("z42_sha256")) index.Set("z42_sha256", plan.Get("z42_sha256"));
     index.Set("platform", plan.Get("platform"));
     index.Set("ticks_per_second", plan.Get("ticks_per_second"));
     index.Set("cases", summary);

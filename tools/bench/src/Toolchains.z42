@@ -62,7 +62,10 @@ void Fetch(JsonValue item) {
 }
 
 void Toolchains(string id, bool inspect) {
+    if (id == "z42-nightly" && !inspect) { FetchNightly(); return; }
+    if (id == "" && !inspect) Console.WriteLine("z42-nightly");
     var packages = ReadLock();
+    if (inspect && (id == "" || id == "z42-nightly")) packages.Add(NightlyLock());
     for (int i = 0; i < packages.Length(); i++) {
         var item = packages.At(i);
         var name = item.Get("id").AsString();
@@ -87,6 +90,10 @@ void Probe(JsonValue item, string root) {
         .EnvRemove("PYTHONHOME").EnvRemove("PYTHONPATH").Run();
     result.EnsureSuccess();
     var actual = result.Stdout.Trim();
+    if (!item.ContainsKey("expected") && item.Get("id").AsString() == "z42-nightly") {
+        Require(actual.StartsWith("z42 ") && actual.Contains("(linux-x64, ") && actual.EndsWith(")"), "invalid nightly version");
+        item.Set("expected", JsonValue.OfString(actual));
+    }
     var expected = item.Get("expected").AsString();
     Require(actual == expected || actual.StartsWith(expected + " ["), "unexpected version: " + actual);
     Console.WriteLine(expected + " " + entry);
