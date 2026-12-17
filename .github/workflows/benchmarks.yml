@@ -61,3 +61,43 @@ jobs:
         run: |
           echo "::notice title=Benchmark report::Download and open report.html — $REPORT_URL"
           echo "[Download report.html and history.html]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Make report.html the Pages landing page
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          cp artifacts/commit/{report.html,history.html,report.md,summary.json} "$RUNNER_TEMP/site/"
+          cp "$RUNNER_TEMP/site/report.html" "$RUNNER_TEMP/site/index.html"
+
+      - name: Stage the latest main report for Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  publish:
+    needs: benchmark
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: benchmark-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}report.html
+    steps:
+      - name: Avoid deploying a superseded commit
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then echo "deploy=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Publish report.html
+        if: steps.current.outputs.deploy == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v4
