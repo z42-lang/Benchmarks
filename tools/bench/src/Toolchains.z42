@@ -1,6 +1,5 @@
 namespace Bench;
 using Std.IO;
-using Std.Net.Http;
 using Std.Json;
 using Std.Crypto;
 using Std.Collections;
@@ -44,18 +43,9 @@ void Fetch(JsonValue item) {
     var source = archive;
     if (!File.Exists(archive)) {
         source = archive + ".part";
-        if (Environment.GetEnvironmentVariable("HTTPS_PROXY", "") != "" || Environment.GetEnvironmentVariable("https_proxy", "") != "") {
-            new Process("curl").Arg("-fsSL").Arg("--proto").Arg("=https").Arg("--output").Arg(source).Arg(url).Run().EnsureSuccess();
-        } else {
-            var client = new HttpClient();
-            client.SetMaxRedirects(5);
-            client.SetTimeout(120000);
-            client.SetAutoDecompress(false);
-            var response = sync client.Get(url);
-            client.Dispose();
-            Require(response.StatusCode == 200, "HTTP " + response.StatusCode.ToString());
-            File.WriteAllBytesAtomic(source, response.Body);
-        }
+        new Process("curl").Arg("-fsSL").Arg("--proto").Arg("=https")
+            .Arg("--retry").Arg("3").Arg("--max-time").Arg("300")
+            .Arg("--output").Arg(source).Arg(url).Run().EnsureSuccess();
     }
     var bytes = File.ReadAllBytes(source);
     var actual = use512 ? Sha512.HashHex(bytes) : Sha256.HashHex(bytes);

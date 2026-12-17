@@ -1,0 +1,63 @@
+name: Benchmarks
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    # Same-repository PR commits already have a push check.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Bootstrap the pinned z42 SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=$(jq -er .ci_z42 profiles/linux-x64.smoke.json)
+          package=$(jq -ce --arg id "$id" '.[] | select(.id == $id)' profiles/linux-x64.lock.json)
+          digest=$(jq -er '.sha256 | select(test("^[0-9a-f]{64}$"))' <<< "$package")
+          archive="artifacts/toolchains/$digest.tar.gz"
+          mkdir -p artifacts/toolchains "$RUNNER_TEMP/z42"
+          curl -fsSL --retry 3 --max-time 180 --proto '=https' -o "$archive" "$(jq -er .url <<< "$package")"
+          echo "$digest  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP/z42"
+          echo "$RUNNER_TEMP/z42" >> "$GITHUB_PATH"
+
+      - name: Verify inputs and fetch locked packages
+        run: |
+          z42 run tools/bench -- check
+          z42 run tools/bench --no-build -- prepare-ci
+
+      - name: Run three rounds and write the job summary
+        run: z42 run tools/bench --no-build -- ci
+
+      - name: Archive the validated report
+        id: report
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks-${{ github.sha }}
+          path: |
+            artifacts/commit/report.html
+            artifacts/commit/history.html
+            artifacts/commit/report.md
+            artifacts/commit/summary.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Link the interactive report on the check
+        env:
+          REPORT_URL: ${{ steps.report.outputs.artifact-url }}
+        run: |
+          echo "::notice title=Benchmark report::Download and open report.html — $REPORT_URL"
+          echo "[Download report.html and history.html]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
