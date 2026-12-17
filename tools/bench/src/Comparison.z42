@@ -11,21 +11,36 @@ string Display(double value) {
     return Math.Round(value, 2).ToString();
 }
 
+string Relative(JsonValue value, JsonValue basis, bool selected) {
+    if (value.IsNull() || basis.IsNull()) return "精度不足";
+    if (selected) return "1";
+    if (basis.AsDouble() == 0.0) return Display(value.AsDouble()) + " 原值";
+    return Display(value.AsDouble() / basis.AsDouble());
+}
+
 string Ratio(JsonValue metrics, string variant, string reference, string key) {
-    var a = metrics.Get(variant).Get(key);
-    var b = metrics.Get(reference).Get(key);
-    if (a.IsNull() || b.IsNull() || b.AsDouble() <= 0) return "精度不足";
-    return Display(a.AsDouble() / b.AsDouble()) + "×";
+    return Relative(metrics.Get(variant).Get(key), metrics.Get(reference).Get(key), variant == reference);
+}
+
+void CheckRelative() {
+    var zero = JsonValue.OfDouble(0.0);
+    var two = JsonValue.OfDouble(2.0);
+    var four = JsonValue.OfDouble(4.0);
+    Require(Relative(two, two, true) == "1" && Relative(zero, zero, true) == "1", "selected baseline");
+    Require(Relative(two, four, false) == "0.5" && Relative(four, two, false) == "2", "relative scale");
+    Require(Relative(two, zero, false) == "2 原值" && Relative(zero, two, false) == "0", "zero measurement");
+    Require(Relative(two, JsonValue.OfNull(), false) == "精度不足"
+        && Relative(JsonValue.OfNull(), two, false) == "精度不足", "missing measurement");
+    Require(Relative(JsonValue.OfDouble(0.004), two, false) == "<0.01", "small measurement");
 }
 
 string MarkdownOverview(JsonValue cases) {
-    var text = "# Linux x64 冒烟测试\n\n比值为 z42 消耗量除以对照语言消耗量，小于 1 表示 z42 消耗更少。\n\n"
-        + "| 用例 | 模式 | CPU / C# | 峰值内存 / C# | CPU / Python | 峰值内存 / Python |\n|---|---|---:|---:|---:|---:|\n";
+    var text = "# Linux x64 冒烟测试\n\n每列以对应的对照语言为 1。小于 1 表示消耗更少。基准为零时，其他配置显示原值（CPU 为 ns/op，峰值内存为 MiB）。\n\n"
+        + "| 用例 | 配置 | CPU / C# | 峰值内存 / C# | CPU / Python | 峰值内存 / Python |\n|---|---|---:|---:|---:|---:|\n";
     for (int i = 0; i < cases.Length(); i++) {
         var item = cases.At(i);
         var metrics = item.Get("metrics");
         foreach (var variant in MetricKeys(metrics)) {
-            if (PackageKey(variant) != "z42") continue;
             text += "| " + Escape(item.Get("case").AsString()) + " | " + Label(variant);
             foreach (var refName in ["csharp", "python"]) {
                 text += " | " + Ratio(metrics, variant, refName, "cpu_ns_per_op") + " | " + Ratio(metrics, variant, refName, "peak_mib");
@@ -50,21 +65,21 @@ string Chart(JsonValue metrics, string key, string title, string style) {
         var v = metrics.Get(lang).Get(key);
         if (!v.IsNull() && v.AsDouble() > largest) largest = v.AsDouble();
     }
-    var html = "<div class='metric " + style + "'><h3>" + title + "</h3>";
+    var html = "<div class='metric " + style + "'><h3>" + title + "</h3>"
+        + "<div class='measurement columns'><span>配置</span><span>实测</span><span>相对值</span></div>";
     foreach (var lang in MetricKeys(metrics)) {
         var v = metrics.Get(lang).Get(key);
         var label = Label(lang);
         var number = v.IsNull() ? "精度不足" : Escape(Display(v.AsDouble()));
         var width = v.IsNull() || largest == 0.0 ? "0" : Math.Round(100.0 * v.AsDouble() / largest, 3).ToString();
         html += "<div class='measurement " + lang + "'><span>" + label + "</span><i><b style='width:"
-            + width + "%'></b></i><strong>" + number + "</strong></div>";
-    }
-    foreach (var refName in ["csharp", "python"]) {
-        foreach (var variant in MetricKeys(metrics)) {
-            if (PackageKey(variant) != "z42") continue;
-            html += "<div class='ratio vs-" + refName + "'>" + Label(variant) + " / " + Label(refName) + "<strong>"
-                + Escape(Ratio(metrics, variant, refName, key)) + "</strong></div>";
+            + width + "%'></b></i><strong>" + number + "</strong>";
+        foreach (var refName in ["csharp", "python"]) {
+            var relative = Ratio(metrics, lang, refName, key);
+            var selected = lang == refName && !v.IsNull() ? " selected" : "";
+            html += "<span class='relative vs-" + refName + selected + "'>" + Escape(relative) + "</span>";
         }
+        html += "</div>";
     }
     return html + "</div>";
 }

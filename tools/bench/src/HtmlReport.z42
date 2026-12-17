@@ -13,12 +13,12 @@ string HtmlReport(JsonValue index) {
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f4f8;color:#192a42;font:14px/1.5 Arial,'Noto Sans CJK SC',sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1216px;margin:auto;padding:28px 32px}
-header,nav,.ratio,.measurement{display:flex;align-items:center}
-header,.ratio{justify-content:space-between}
+main{max-width:1380px;margin:auto;padding:28px 32px}
+header,nav{display:flex;align-items:center}
+header{justify-content:space-between}
 .brand{font-weight:700;color:#125d55;font-size:16px;letter-spacing:.4px}
 .brand b{display:inline-block;background:#11695e;color:white;padding:3px 8px;border-radius:7px;margin-right:9px}
-.meta,footer,code,.ratio,summary{color:#53647c}
+.meta,footer,code,summary{color:#53647c}
 h1{font-size:30px;margin:12px 0 2px;letter-spacing:-.6px}
 p{margin:4px 0;color:#465871}
 nav{gap:8px;flex-wrap:wrap;margin:20px 0 14px}
@@ -36,24 +36,25 @@ article{background:#fff;border:1px solid #dce3ec;border-radius:14px;padding:18px
 h2{font-size:19px;margin:0}
 small{background:#edf2f7;border-radius:5px;padding:3px 8px;color:#445975}
 code{font:12px/1.5 monospace;overflow-wrap:anywhere}
-section{gap:28px;margin:15px 0 12px}
+section{gap:22px;margin:15px 0 12px}
 h3{font-size:13px;margin:0 0 7px;color:#455971}
-.measurement{height:28px;gap:7px;font-size:13px}
-.measurement span{width:65px}
-.measurement strong{min-width:54px;text-align:right}
-i{flex:1;background:#f0f3f7;border-radius:3px;overflow:hidden}
+.measurement{display:grid;grid-template-columns:60px minmax(24px,1fr) 60px 66px;align-items:center;gap:6px;min-height:32px;font-size:13px}
+.measurement strong,.relative,.columns span{text-align:right}
+.columns{font-size:12px;color:#53647c;border-bottom:1px solid #e5eaf0;margin-bottom:5px;min-height:25px}
+.columns span:first-child{grid-column:span 2;text-align:left}
+.relative{font-weight:600;color:#344864;padding:2px 4px;border-radius:5px;overflow-wrap:anywhere}
+.relative.selected{background:#e2f4ef;color:#075f51}
+i{background:#f0f3f7;border-radius:3px;overflow:hidden}
 i b{display:block;height:9px;border-radius:3px;background:#108574}
 .z42-interp i b{background:#8750ae}
 .csharp i b{background:#536bc3}
 .python i b{background:#da9035}
-.ratio{border-top:1px solid #e5eaf0;margin-top:8px;padding-top:9px;font-size:13px}
-.ratio strong{font-size:16px;color:#172d48}
 summary{cursor:pointer;font-size:12px;padding:4px 0}
 table{width:100%;text-align:right;font-size:12px;margin:10px 0}
 td:first-child,th:first-child{text-align:left}
 footer{margin-top:16px;font-size:12px;line-height:1.85;overflow-wrap:anywhere}
-@media(max-width:970px){.grid{grid-template-columns:1fr}}
-@media(max-width:580px){
+@media(max-width:1170px){.grid{grid-template-columns:1fr}}
+@media(max-width:640px){
 main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;gap:18px}
 .group+ .group{margin-left:0}nav{align-items:flex-start;flex-direction:column}
 .group span{width:62px}h1{font-size:25px}.meta,.brand{font-size:12px}table{font-size:11px}
@@ -62,12 +63,12 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
 </style></head><body><main>
 <header><div class="brand"><b>z42</b>Benchmarks</div><div class="meta">Linux x64 · 单轮冒烟测试</div></header>
 <h1>跨语言性能对比</h1>
-<p>条形越短，消耗越少。每个用例的两项指标独立缩放。比值小于 1 表示 z42 消耗更少。</p>
+<p>每项指标以所选基准为 1，相对值越小，消耗越少。基准为零时，其他配置显示原值。</p>
 <input id="cpu" type="radio" name="time" checked><input id="wall" type="radio" name="time">
 <input id="cs" type="radio" name="base"><input id="py" type="radio" name="base" checked>
 <nav>
 <div class="group"><span>时间指标</span><label for="cpu">CPU 时间</label><label for="wall">墙钟时间</label></div>
-<div class="group"><span>对比基线</span><label for="cs">C#</label><label for="py">Python</label></div>
+<div class="group"><span>对比基准</span><label for="cs">C#</label><label for="py">Python</label></div>
 </nav><div class="grid">
 """;
     bool aggregate = index.ContainsKey("commit");

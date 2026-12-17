@@ -12,6 +12,7 @@ void Require(bool ok, string message) {
 
 void Check(bool gaps) {
     CheckVariants();
+    CheckRelative();
     var pages = new HashSet<string>();
     var linked = new HashSet<string>();
     var ids = new HashSet<string>();
