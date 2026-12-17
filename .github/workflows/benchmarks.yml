@@ -15,6 +15,8 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      publish: ${{ steps.pages.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,22 +64,41 @@ jobs:
           echo "::notice title=Benchmark report::Download and open report.html — $REPORT_URL"
           echo "[Download report.html and history.html]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Make report.html the Pages landing page
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES == 'true'
+      - name: Prepare and check the static report
         run: |
           mkdir -p "$RUNNER_TEMP/site"
           cp artifacts/commit/{report.html,history.html,report.md,summary.json} "$RUNNER_TEMP/site/"
-          cp "$RUNNER_TEMP/site/report.html" "$RUNNER_TEMP/site/index.html"
+          cd "$RUNNER_TEMP/site"
+          jq -e --arg sha "$GITHUB_SHA" '.commit == $sha and .rounds == 3' summary.json
+          grep -Fq "$GITHUB_SHA" report.html
+          grep -Fq 'history.html' report.html
+          test -s history.html
+          cp report.html index.html
+
+      - name: Check Pages availability on main
+        id: pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.BENCHMARK_PAGES != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          enabled=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)
+          if [[ "$enabled" == true ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/pages"
+            echo "::warning title=Pages disabled::Choose GitHub Actions in $url, then run Benchmarks on main."
+            echo "[Enable Pages]($url) with GitHub Actions, then run Benchmarks on main." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Stage the latest main report for Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES == 'true'
+        if: steps.pages.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/site
 
   publish:
     needs: benchmark
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.benchmark.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -88,7 +109,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}report.html
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Avoid deploying a superseded commit
         id: current
@@ -101,3 +122,10 @@ jobs:
         if: steps.current.outputs.deploy == 'true'
         id: deployment
         uses: actions/deploy-pages@v5
+      - name: Link the published report
+        if: steps.current.outputs.deploy == 'true'
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          echo "::notice title=Published benchmark::${SITE%/}/report.html"
+          echo "[Open report.html](${SITE%/}/report.html) · [Three rounds](${SITE%/}/history.html)" >> "$GITHUB_STEP_SUMMARY"
