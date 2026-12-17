@@ -72,7 +72,8 @@ void Main() {
     else if (args.Length >= 3 && args[0] == "history") History(args);
     else if (args.Length == 1 && args[0] == "prepare-ci") PrepareCI();
     else if (args.Length == 1 && args[0] == "ci") CommitReport();
-    else Require(false, "usage: check [--gaps] | list | probe [id] | fetch <id> | smoke [case-id] | report <run-id> | prepare-ci | ci | history <baseline> <later> ...");
+    else if (args.Length >= 2 && args[0] == "site") BuildSite(args);
+    else Require(false, "usage: check [--gaps] | list | probe [id] | fetch <id> | smoke [case-id] | report <run-id> | prepare-ci | ci | site <bundle> ... | history <baseline> <later> ...");
 }
 
 void CheckRelativePath(string path) {

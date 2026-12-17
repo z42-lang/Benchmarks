@@ -6,6 +6,8 @@ Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重�
 
 ## 按提交查看结果
 
+[平台首页](https://z42-lang.github.io/Benchmarks/) · [多平台设计与接入](docs/platforms.md)
+
 [打开 Benchmarks 工作流](https://github.com/z42-lang/Benchmarks/actions/workflows/benchmarks.yml) · [查看 main 提交记录](https://github.com/z42-lang/Benchmarks/actions/workflows/benchmarks.yml?query=branch%3Amain)
 
 1. 在提交或 PR 的 Checks 里打开 **Benchmarks → benchmark**，进入该次运行的 **Summary**，直接查看四项对比表。报告中标注了实际测试的 Git SHA。
