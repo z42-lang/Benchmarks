@@ -1,0 +1,110 @@
+namespace Bench;
+using Std.Json;
+
+string Escape(string value) {
+    return value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;")
+        .Replace("'", "&#39;").Replace("\"", "&quot;");
+}
+
+string Display(double value) {
+    if (value > 0 && value < 0.01) return "<0.01";
+    return Math.Round(value, 2).ToString();
+}
+
+string Ratio(JsonValue metrics, string reference, string key) {
+    var a = metrics.Get("z42").Get(key);
+    var b = metrics.Get(reference).Get(key);
+    if (a.IsNull() || b.IsNull() || b.AsDouble() <= 0) return "精度不足";
+    return Display(a.AsDouble() / b.AsDouble()) + "×";
+}
+
+string MarkdownOverview(JsonValue cases) {
+    var text = "# Linux x64 冒烟测试\n\n比值为 z42 消耗量除以对照语言消耗量，小于 1 表示 z42 消耗更少。\n\n"
+        + "| 用例 | CPU / C# | 峰值内存 / C# | CPU / Python | 峰值内存 / Python |\n|---|---:|---:|---:|---:|\n";
+    for (int i = 0; i < cases.Length(); i++) {
+        var item = cases.At(i);
+        var metrics = item.Get("metrics");
+        text += "| " + Escape(item.Get("case").AsString());
+        foreach (var refName in ["csharp", "python"]) {
+            text += " | " + Ratio(metrics, refName, "cpu_ns_per_op") + " | " + Ratio(metrics, refName, "peak_mib");
+        }
+        text += " |\n";
+    }
+    return text + "\n";
+}
+
+string CaseTitle(string name) {
+    if (name == "basic.int_sum") return "整数求和";
+    if (name == "language.virtual_call") return "虚方法调用";
+    if (name == "stdlib.list_append") return "列表追加";
+    if (name == "algorithm.binary_search") return "二分查找";
+    return Escape(name);
+}
+
+string Chart(JsonValue metrics, string key, string title, string style) {
+    double largest = 0.0;
+    foreach (var lang in ["z42", "csharp", "python"]) {
+        var v = metrics.Get(lang).Get(key);
+        if (!v.IsNull() && v.AsDouble() > largest) largest = v.AsDouble();
+    }
+    var html = "<div class='metric " + style + "'><h3>" + title + "</h3>";
+    foreach (var lang in ["z42", "csharp", "python"]) {
+        var v = metrics.Get(lang).Get(key);
+        var label = lang == "z42" ? "z42" : (lang == "csharp" ? "C#" : "Python");
+        var number = v.IsNull() ? "精度不足" : Escape(Display(v.AsDouble()));
+        var width = v.IsNull() || largest == 0.0 ? "0" : Math.Round(100.0 * v.AsDouble() / largest, 3).ToString();
+        html += "<div class='measurement " + lang + "'><span>" + label + "</span><i><b style='width:"
+            + width + "%'></b></i><strong>" + number + "</strong></div>";
+    }
+    foreach (var refName in ["csharp", "python"]) {
+        var label = refName == "csharp" ? "C#" : "Python";
+        html += "<div class='ratio vs-" + refName + "'>z42 / " + label + "<strong>"
+            + Escape(Ratio(metrics, refName, key)) + "</strong></div>";
+    }
+    return html + "</div>";
+}
+
+string CaseCard(JsonValue item) {
+    var name = item.Get("case").AsString();
+    var metrics = item.Get("metrics");
+    var track = item.Get("track").AsString();
+    var group = track == "matched" ? "等价实现" : (track == "library" ? "标准库" : Escape(track));
+    var html = "<article><header><h2>" + CaseTitle(name) + "</h2><small>" + group + "</small></header>"
+        + "<code>" + Escape(name) + "</code><section>"
+        + Chart(metrics, "cpu_ns_per_op", "CPU 时间 · ns/op", "cpu")
+        + Chart(metrics, "wall_ns_per_op", "墙钟时间 · ns/op", "wall")
+        + Chart(metrics, "peak_mib", "峰值内存 · MiB", "memory")
+        + "</section><details><summary>原始读数 · " + item.Get("ops").AsLong().ToString()
+        + " " + Escape(item.Get("unit").AsString()) + "</summary>"
+        + "<table><tr><th>语言</th><th>CPU 刻度</th><th>墙钟 ns</th><th>峰值字节</th></tr>";
+    foreach (var lang in ["z42", "csharp", "python"]) {
+        var row = metrics.Get(lang);
+        html += "<tr><td>" + (lang == "csharp" ? "C#" : (lang == "python" ? "Python" : "z42"))
+            + "</td><td>" + row.Get("cpu_ticks").AsLong().ToString() + "</td><td>"
+            + row.Get("wall_ns").AsLong().ToString() + "</td><td>" + row.Get("peak_rss_bytes").AsLong().ToString() + "</td></tr>";
+    }
+    return html + "</table><code>输入 SHA-256 · " + Escape(item.Get("input_sha256").AsString()) + "</code></details></article>";
+}
+
+string MarkdownReport(JsonValue index) {
+    var cases = index.Get("cases");
+    var text = MarkdownOverview(cases)
+        + "单次采样仅验证流程，不用于排名。CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
+        + " 个刻度，低于 10 个刻度时不换算耗时。峰值取独立内存轮的 VmHWM。\n\n";
+    for (int i = 0; i < cases.Length(); i++) {
+        var item = cases.At(i);
+        text += "## " + Escape(item.Get("case").AsString()) + " · " + Escape(item.Get("track").AsString())
+            + "\n\n每轮工作量（" + Escape(item.Get("unit").AsString()) + "）为 " + item.Get("ops").AsLong().ToString()
+            + "。\n\n| 版本 | 墙钟 ns | CPU 刻度 | CPU ns（估算） | 峰值 RSS 字节 |\n|---|---:|---:|---:|---:|\n";
+        foreach (var lang in ["z42", "csharp", "python"]) {
+            var metric = item.Get("metrics").Get(lang);
+            var ns = metric.Get("cpu_ns");
+            var cpu = ns.IsNull() ? "精度不足" : Math.Round(ns.AsDouble(), 0).ToString();
+            text += "| " + Escape(metric.Get("version").AsString()) + " | " + metric.Get("wall_ns").AsLong().ToString()
+                + " | " + metric.Get("cpu_ticks").AsLong().ToString() + " | " + cpu
+                + " | " + metric.Get("peak_rss_bytes").AsLong().ToString() + " |\n";
+        }
+        text += "\n";
+    }
+    return text;
+}

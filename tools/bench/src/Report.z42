@@ -6,7 +6,7 @@ using Std.Collections;
 
 // Format 1 contains a single scalar case at the root. Format 2 stores a
 // separate input and sample stream per case and archives verification answers.
-string CaseReport(JsonValue plan, JsonValue config, string root, bool legacy) {
+JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy) {
     var name = config.Get("case").AsString();
     CheckRelativePath(name);
     Require(!name.Contains("/"), "invalid case ID");
@@ -16,9 +16,12 @@ string CaseReport(JsonValue plan, JsonValue config, string root, bool legacy) {
     long hz = plan.Get("ticks_per_second").AsLong();
     long loops = config.Get("iterations").AsLong();
     long size = config.Get("elements").AsLong();
+
     long warmup = config.Get("warmup").AsLong();
     long count = legacy ? config.Get("vector_count").AsLong() : config.Get("checks").Length();
     Require(hz > 0 && size > 0 && loops > 0 && count > 0 && warmup >= 0, "bad manifest");
+    Require(loops <= 2147483647 / size, "invalid workload");
+    long ops = size * loops;
     var rows = JsonValue.OfObject();
     foreach (var line in File.ReadAllText(dir + "samples.jsonl").Split("\n")) {
         if (line.Trim() == "") continue;
@@ -32,9 +35,18 @@ string CaseReport(JsonValue plan, JsonValue config, string root, bool legacy) {
     Require(rows.Count() == 3 * (count + 2), name + " unexpected sample count");
     var unit = legacy ? "element" : config.Get("unit").AsString();
     var track = legacy ? "matched" : config.Get("track").AsString();
-    var text = "## " + name + " · " + track + "\n\n每轮工作量（" + unit + "）为 " + (size * loops).ToString()
-        + "。CPU 每秒 " + hz.ToString() + " 个时钟刻度。\n\n"
-        + "| 版本 | 墙钟 ns | CPU 刻度 | CPU ns（估算） | 峰值 RSS 字节 |\n|---|---:|---:|---:|---:|\n";
+    var item = JsonValue.OfObject();
+    item.Set("case", JsonValue.OfString(name));
+    item.Set("track", JsonValue.OfString(track));
+    item.Set("unit", JsonValue.OfString(unit));
+    item.Set("ops", JsonValue.OfLong(ops));
+    item.Set("elements", config.Get("elements"));
+    item.Set("iterations", config.Get("iterations"));
+    item.Set("warmup", config.Get("warmup"));
+    item.Set("version", config.Get("version"));
+    item.Set("input_sha256", config.Get("input_sha256"));
+    var metrics = JsonValue.OfObject();
+    item.Set("metrics", metrics);
     foreach (var language in ["z42", "csharp", "python"]) {
         for (int i = 0; i < count; i++) {
             var key = language + "-verify-" + i.ToString();
@@ -54,24 +66,32 @@ string CaseReport(JsonValue plan, JsonValue config, string root, bool legacy) {
         long wall = timing.Get("wall_ns").AsLong();
         long peak = rows.Get(language + "-memory").Get("peak_rss_bytes").AsLong();
         Require(ticks >= 0 && wall > 0 && peak > 0, "invalid metrics");
-        var cpu = ticks < 10 ? "精度不足" : (ticks * 1000000000 / hz).ToString();
+        double cpu = (double)ticks * 1000000000.0 / hz;
+        var metric = JsonValue.OfObject();
+        metric.Set("cpu_ticks", JsonValue.OfLong(ticks));
+        metric.Set("cpu_ns", ticks < 10 ? JsonValue.OfNull() : JsonValue.OfDouble(cpu));
+        metric.Set("cpu_ns_per_op", ticks < 10 ? JsonValue.OfNull() : JsonValue.OfDouble(cpu / ops));
+        metric.Set("wall_ns", JsonValue.OfLong(wall));
+        metric.Set("wall_ns_per_op", JsonValue.OfDouble((double)wall / ops));
+        metric.Set("peak_rss_bytes", JsonValue.OfLong(peak));
+        metric.Set("peak_mib", JsonValue.OfDouble((double)peak / 1048576.0));
+        metrics.Set(language, metric);
         var version = plan.Get(language == "csharp" ? "dotnet" : language).AsString();
-        text += "| " + version + " | " + wall.ToString() + " | " + ticks.ToString()
-            + " | " + cpu + " | " + peak.ToString() + " |\n";
+        metric.Set("version", JsonValue.OfString(version));
     }
-    return text + "\n";
+    return item;
 }
 
-void SmokeReport(string run) {
+JsonValue VerifiedSummary(string run) {
     CheckRelativePath(run);
     Require(run.StartsWith("smoke-") && !run.Contains("/"), "expected smoke run ID");
     var dir = "artifacts/" + run + "/";
     var plan = JsonValue.Parse(File.ReadAllText(dir + "manifest.json"));
     long format = plan.Get("format").AsLong();
     Require((format == 1 || format == 2) && plan.Get("run").AsString() == run, "unexpected smoke manifest");
-    var text = "# Linux x64 冒烟测试\n\n单次采样仅验证流程，不用于排名。CPU 低于 10 个刻度时不换算耗时。峰值取独立内存轮的 VmHWM。\n\n";
+    var summary = JsonValue.OfArray();
     if (format == 1) {
-        text += CaseReport(plan, plan, dir, true);
+        summary.Add(CaseSummary(plan, plan, dir, true));
     } else {
         var cases = plan.Get("cases");
         Require(cases.Length() > 0, "empty report");
@@ -80,9 +100,35 @@ void SmokeReport(string run) {
             var name = cases.At(i).Get("case").AsString();
             Require(!seen.Contains(name), "duplicate case " + name);
             seen.Add(name);
-            text += CaseReport(plan, cases.At(i), dir, false);
+            summary.Add(CaseSummary(plan, cases.At(i), dir, false));
         }
     }
+    var index = JsonValue.OfObject();
+    index.Set("format", JsonValue.OfLong(1));
+    index.Set("run", plan.Get("run"));
+    index.Set("platform", plan.Get("platform"));
+    index.Set("ticks_per_second", plan.Get("ticks_per_second"));
+    index.Set("cases", summary);
+    if (plan.ContainsKey("runner")) {
+        foreach (var key in ["runner", "cpu_model", "affinity", "kernel", "started_ms", "measurement", "dotnet_sdk"]) {
+            index.Set(key, plan.Get(key));
+        }
+        var packages = JsonValue.OfObject();
+        foreach (var key in ["z42", "dotnet", "dotnet_sdk", "python"]) {
+            packages.Set(key, JsonValue.OfString(Sha256.HashStringHex(plan.Get("paths").Get(key).AsString())));
+        }
+        index.Set("packages", packages);
+    }
+    return index;
+}
+
+void SmokeReport(string run) {
+    var index = VerifiedSummary(run);
+    var dir = "artifacts/" + run + "/";
+    var html = HtmlReport(index);
+    var text = MarkdownReport(index);
+    File.WriteAllText(dir + "summary.json", JsonValue.StringifyPretty(index));
+    File.WriteAllText(dir + "report.html", html);
     File.WriteAllText(dir + "report.md", text);
     Console.WriteLine(text);
 }

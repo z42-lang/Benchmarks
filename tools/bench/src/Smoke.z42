@@ -171,6 +171,7 @@ void Smoke(string selected) {
     var dir = "artifacts/" + run + "/";
     Directory.Create(dir);
     Console.WriteLine(dir);
+    RecordEnvironment(plan);
     var paths = BuildCandidates(plan, dir);
     var hz = new Process("getconf").Arg("CLK_TCK").Run();
     hz.EnsureSuccess();
@@ -207,4 +208,33 @@ void Smoke(string selected) {
     }
     SmokeReport(run);
     Console.WriteLine("Smoke passed: " + dir);
+}
+
+// A local label, independent of host names and hardware serial numbers.
+// Keep this marker on the runner when exporting individual runs.
+void RecordEnvironment(JsonValue plan) {
+    var marker = "artifacts/.runner-id";
+    if (!File.Exists(marker)) File.WriteAllTextAtomic(marker, Guid.NewGuid().ToString());
+    var label = File.ReadAllText(marker).Trim();
+    Require(label.Length > 0, "empty runner ID");
+    var cpu = "";
+    foreach (var line in File.ReadAllText("/proc/cpuinfo").Split("\n")) {
+        if (line.StartsWith("model name")) {
+            cpu = line.Split(":")[1].Trim();
+            break;
+        }
+    }
+    var affinity = "";
+    foreach (var line in File.ReadAllText("/proc/self/status").Split("\n")) {
+        if (line.StartsWith("Cpus_allowed_list:")) affinity = line.Split(":")[1].Trim();
+    }
+    var kernel = new Process("uname").Arg("-r").Run();
+    kernel.EnsureSuccess();
+    Require(cpu != "" && affinity != "", "missing CPU metadata");
+    plan.Set("runner", JsonValue.OfString(Sha256.HashStringHex(label)));
+    plan.Set("cpu_model", JsonValue.OfString(cpu));
+    plan.Set("affinity", JsonValue.OfString(affinity));
+    plan.Set("kernel", JsonValue.OfString(kernel.Stdout.Trim()));
+    plan.Set("started_ms", JsonValue.OfLong(Environment.GetCurrentTimeMs()));
+    plan.Set("measurement", JsonValue.OfString("linux-process-v1"));
 }
