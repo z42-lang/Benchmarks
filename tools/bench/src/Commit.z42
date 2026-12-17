@@ -37,6 +37,7 @@ JsonValue Aggregate(JsonValue runs, string revision) {
     report.Set("format", JsonValue.OfLong(1));
     report.Set("commit", JsonValue.OfString(revision));
     report.Set("platform", runs.At(0).Get("platform"));
+    report.Set("target", JsonValue.OfString("linux-x64"));
     report.Set("ticks_per_second", runs.At(0).Get("ticks_per_second"));
     report.Set("rounds", JsonValue.OfLong(runs.Length()));
     var cases = JsonValue.OfArray();

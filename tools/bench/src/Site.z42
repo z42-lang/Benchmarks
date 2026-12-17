@@ -1,0 +1,105 @@
+namespace Bench;
+using Std.Collections;
+using Std.IO;
+using Std.Json;
+
+void SiteId(string id) {
+    Require(id.Length > 0 && !id.StartsWith("-") && !id.EndsWith("-"), "invalid site id");
+    for (int i = 0; i < id.Length; i++) {
+        Require("abcdefghijklmnopqrstuvwxyz0123456789-".Contains(id.Substring(i, 1)), "invalid site id " + id);
+    }
+}
+
+string SiteHome(string revision, JsonValue targets) {
+    var html = """
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>z42 Benchmarks · 平台报告</title>
+<style>
+body{background:#f3f6fa;color:#162842;font:16px/1.6 system-ui,sans-serif;margin:0}
+main{width:min(90%,940px);margin:8vh auto}h1{font-size:clamp(30px,5vw,48px);margin:.2em 0}
+b,a{color:#09675c}code{overflow-wrap:anywhere}p,small{color:#496077}
+article{background:white;border:1px solid #d9e2eb;border-left:5px solid #118173;border-radius:12px;padding:1.4em;margin:1.5em 0}
+h2{margin:0}a{display:inline-block;margin:4px 16px 4px 0;text-underline-offset:4px}
+</style></head><body><main><b>z42 / Benchmarks</b><h1>平台报告</h1>
+<p>各平台独立测量。请在同一平台内比较语言的 CPU 和内存消耗。</p>
+<small>提交 <code>
+""";
+    html += Escape(revision) + "</code></small>";
+    for (int i = 0; i < targets.Length(); i++) {
+        var entry = targets.At(i);
+        var dir = entry.Get("path").AsString();
+        html += "<article><h2>" + Escape(entry.Get("label").AsString()) + "</h2><p>"
+            + Escape(entry.Get("abi").AsString()) + " · " + Escape(entry.Get("mode").AsString())
+            + " · " + entry.Get("cases").AsLong().ToString() + " 个用例 · "
+            + entry.Get("rounds").AsLong().ToString() + " 轮</p>"
+            + "<a href='" + dir + "report.html'>查看对比报告 →</a>"
+            + "<a href='" + dir + "history.html'>轮次趋势</a>"
+            + "<a href='" + dir + "summary.json'>JSON 数据</a></article>";
+    }
+    return html + "<a href='platforms.json'>平台索引 JSON</a></main></body></html>";
+}
+
+// Each argument names one trusted report bundle under artifacts/. Never scan
+// the workspace for additional reports or combine measurements across targets.
+void BuildSite(string[] args) {
+    var git = new Process("git").Arg("rev-parse").Arg("HEAD").Run();
+    git.EnsureSuccess();
+    var revision = git.Stdout.Trim();
+    var registry = JsonValue.Parse(File.ReadAllText("profiles/targets.json"));
+    var known = JsonValue.OfObject();
+    for (int i = 0; i < registry.Length(); i++) {
+        var target = registry.At(i);
+        var id = target.Get("id").AsString();
+        SiteId(id);
+        Require(!known.ContainsKey(id), "duplicate target " + id);
+        known.Set(id, target);
+    }
+    var root = "artifacts/site-" + revision + "/";
+    Require(!Directory.Exists(root), "use a clean output directory: " + root);
+    var targets = JsonValue.OfArray();
+    var seen = new HashSet<string>();
+    for (int i = 1; i < args.Length; i++) {
+        SiteId(args[i]);
+        var src = "artifacts/" + args[i] + "/";
+        var data = JsonValue.Parse(File.ReadAllText(src + "summary.json"));
+        Require(data.Get("format").AsLong() == 1 && data.Get("commit").AsString() == revision, "wrong format or commit");
+        var id = data.Get("target").AsString();
+        Require(known.ContainsKey(id) && !seen.Contains(id), "unknown or duplicate target " + id);
+        seen.Add(id);
+        var entry = known.Get(id);
+        Require(entry.Get("platform").AsString() == data.Get("platform").AsString(), "platform mismatch " + id);
+        Require(data.Get("rounds").AsLong() == 3 && data.Get("cases").IsArray() && data.Get("cases").Length() > 0, "invalid smoke summary");
+        var dir = "platforms/" + id + "/";
+        entry.Set("path", JsonValue.OfString(dir));
+        entry.Set("rounds", data.Get("rounds"));
+        entry.Set("cases", JsonValue.OfLong(data.Get("cases").Length()));
+        targets.Add(entry);
+        var html = File.ReadAllText(src + "report.html");
+        Require(html.Contains(revision) && html.Contains("history.html"), "invalid report " + id);
+        foreach (var name in ["report.html", "history.html", "report.md"]) {
+            Require(File.ReadAllText(src + name).Trim() != "", "empty " + name);
+        }
+    }
+    Require(seen.Contains("linux-x64"), "missing default target linux-x64");
+    Directory.Create(root);
+    for (int i = 0; i < targets.Length(); i++) {
+        var target = targets.At(i);
+        var dest = root + target.Get("path").AsString();
+        Directory.Create(dest);
+        foreach (var name in ["report.html", "history.html", "summary.json", "report.md"]) {
+            var text = File.ReadAllText("artifacts/" + args[i + 1] + "/" + name);
+            File.WriteAllTextAtomic(dest + name, text);
+            if (target.Get("id").AsString() == "linux-x64") File.WriteAllTextAtomic(root + name, text);
+        }
+    }
+    var catalog = JsonValue.OfObject();
+    catalog.Set("format", JsonValue.OfLong(1));
+    catalog.Set("commit", JsonValue.OfString(revision));
+    catalog.Set("targets", targets);
+    File.WriteAllTextAtomic(root + "platforms.json", JsonValue.StringifyPretty(catalog));
+    File.WriteAllTextAtomic(root + "index.html", SiteHome(revision, targets));
+    Console.WriteLine(root);
+}

@@ -86,14 +86,16 @@
 
 ## 提交报告与自动发布
 
+站点首页按目标列出报告，原有 Linux x64 直链继续有效。构建命令及目录约定见[多平台报告](../../docs/platforms.md)。
+
 工作流对分支推送、外部 PR 和手动运行生效。同仓库 PR 使用已有的推送检查，外部 PR 测试 GitHub 生成的合并提交。基准任务仅需读取仓库。首次启动从锁文件读取 CI SDK 地址并验证 SHA-256，之后由 z42 执行包准备、三轮采样和导出。单次 smoke 继续使用原来的 nightly，ci 使用稳定版 0.8.0，避免滚动下载链接失效。
 
 三轮分别以 z42、C#、Python 开始，所有语言各在三个位置执行一次。三个归档必须通过完整性检查，环境、工作量和语言包必须一致。各指标独立取中位数，倍数是各语言中位数之比。任一轮 CPU 少于 10 刻度，就不显示该语言对应的 CPU 时间及相关比值。三轮报告只适合发现值得复测的变化，不作自动回归判定。
 
 工作流上传 report.html、history.html、report.md 和 summary.json，不上传工具链、原始输入或完整日志。HTML 之间使用相对链接，请放在同一目录。运行 ci 前请确认工作区与要测量的提交一致，本地有未提交修改时 Git SHA 无法完整描述源码。
 
-**首次启用**请在 [Settings → Pages](https://github.com/z42-lang/Benchmarks/settings/pages) 将 Source 设为 GitHub Actions。无需创建仓库变量。若此时 main 已完成测试，在 [Benchmarks](https://github.com/z42-lang/Benchmarks/actions/workflows/benchmarks.yml) 选择 Run workflow → main 即可补发。
+**首次启用**请在 [Settings → Pages](https://github.com/z42-lang/benchmarks/settings/pages) 将 Source 设为 GitHub Actions。无需创建仓库变量。若此时 main 已完成测试，在 [Benchmarks](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml) 选择 Run workflow → main 即可补发。
 
-main 每次推送或手动运行成功后自动发布 [最新报告](https://z42-lang.github.io/Benchmarks/report.html)。工作流先核对报告中的提交和轮数，部署前再确认提交仍为 main 最新版本。只有发布任务获得 Pages 写权限。PR 和其他分支只验证页面并提供下载。历史提交仍通过对应的 Actions 运行查看。
+main 每次推送或手动运行成功后自动发布 [最新报告](https://z42-lang.github.io/benchmarks/report.html)。工作流先核对报告中的提交和轮数，部署前再确认提交仍为 main 最新版本。只有发布任务获得 Pages 写权限。PR 和其他分支只验证页面并提供下载。历史提交仍通过对应的 Actions 运行查看。
 
 未开启 Pages 时，main 检查提示设置入口并保留下载包。需要暂停发布可将仓库 Actions 变量 `BENCHMARK_PAGES` 设为 `false`，现有页面会保留。删除变量后恢复自动发布。

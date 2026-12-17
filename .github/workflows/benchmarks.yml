@@ -64,16 +64,8 @@ jobs:
           echo "::notice title=Benchmark report::Download and open report.html — $REPORT_URL"
           echo "[Download report.html and history.html]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Prepare and check the static report
-        run: |
-          mkdir -p "$RUNNER_TEMP/site"
-          cp artifacts/commit/{report.html,history.html,report.md,summary.json} "$RUNNER_TEMP/site/"
-          cd "$RUNNER_TEMP/site"
-          jq -e --arg sha "$GITHUB_SHA" '.commit == $sha and .rounds == 3' summary.json
-          grep -Fq "$GITHUB_SHA" report.html
-          grep -Fq 'history.html' report.html
-          test -s history.html
-          cp report.html index.html
+      - name: Build the platform catalog and check report bundles
+        run: z42 run tools/bench --no-build -- site commit
 
       - name: Check Pages availability on main
         id: pages
@@ -94,7 +86,7 @@ jobs:
         if: steps.pages.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
-          path: ${{ runner.temp }}/site
+          path: artifacts/site-${{ github.sha }}
 
   publish:
     needs: benchmark
@@ -128,4 +120,4 @@ jobs:
           SITE: ${{ steps.deployment.outputs.page_url }}
         run: |
           echo "::notice title=Published benchmark::${SITE%/}/report.html"
-          echo "[Open report.html](${SITE%/}/report.html) · [Three rounds](${SITE%/}/history.html)" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Platforms](${SITE%/}/) · [Open report.html](${SITE%/}/report.html) · [Three rounds](${SITE%/}/history.html)" >> "$GITHUB_STEP_SUMMARY"
