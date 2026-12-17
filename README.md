@@ -17,7 +17,7 @@ z42 run tools/bench -- prepare-ci
 z42 run tools/bench -- ci
 ```
 
-CI 每轮轮换三种语言的执行顺序，分别取三轮 CPU、墙钟时间和峰值内存的中位数。共享主机可能不同，跨提交波动需在固定机器复测。GitHub 仓库文件页显示 HTML 源码，在线交互浏览可选用 [GitHub Pages](tools/bench/README.md#提交报告与可选发布)。
+CI 每轮轮换三种语言的执行顺序，分别取三轮 CPU、墙钟时间和峰值内存的中位数。共享主机可能不同，跨提交波动需在固定机器复测。GitHub 仓库文件页显示 HTML 源码，启用 [自动发布](tools/bench/README.md#提交报告与自动发布) 后，main 测试通过即可在线查看 [最新交互报告](https://z42-lang.github.io/Benchmarks/report.html)。
 
 ## 查看对比结果
 

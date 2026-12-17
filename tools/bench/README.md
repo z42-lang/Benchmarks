@@ -84,7 +84,7 @@
 - **解读**。折线按运行顺序等距排列，同一语言使用共同百分比刻度。变化率为（末次值 ÷ 首次值 − 1）× 100%。正数表示消耗增加。CPU 低于 10 刻度时保留空值，不插值。基线缺失时无法画出相对曲线，首尾缺测时不生成变化率。单轮差异仅用于选择复测目标，不触发自动回归判定。
 - **导出**。history.json 中的 runs 为经校验的逐次汇总，comparisons 按用例、语言、指标存储 values、percent 和 median。输出包含 CPU 型号、运行时间和匿名执行环境标识，分享前请核对。
 
-## 提交报告与可选发布
+## 提交报告与自动发布
 
 工作流对分支推送、外部 PR 和手动运行生效。同仓库 PR 使用已有的推送检查，外部 PR 测试 GitHub 生成的合并提交。基准任务仅需读取仓库。首次启动从锁文件读取 CI SDK 地址并验证 SHA-256，之后由 z42 执行包准备、三轮采样和导出。单次 smoke 继续使用原来的 nightly，ci 使用稳定版 0.8.0，避免滚动下载链接失效。
 
@@ -92,4 +92,8 @@
 
 工作流上传 report.html、history.html、report.md 和 summary.json，不上传工具链、原始输入或完整日志。HTML 之间使用相对链接，请放在同一目录。运行 ci 前请确认工作区与要测量的提交一致，本地有未提交修改时 Git SHA 无法完整描述源码。
 
-**可选的公开入口**。管理员将 Settings → Pages → Source 设为 GitHub Actions，并将仓库 Actions 变量 `BENCHMARK_PAGES` 设为 `true` 后，下一次成功的 main 推送会发布最新报告。默认项目地址为 `https://z42-lang.github.io/Benchmarks/report.html`。发布任务单独获取 Pages 写权限，PR、其他分支和手动运行只生成检查报告。历史提交仍通过对应的 Actions 运行查看。未启用时不依赖 Pages。
+**首次启用**请在 [Settings → Pages](https://github.com/z42-lang/Benchmarks/settings/pages) 将 Source 设为 GitHub Actions。无需创建仓库变量。若此时 main 已完成测试，在 [Benchmarks](https://github.com/z42-lang/Benchmarks/actions/workflows/benchmarks.yml) 选择 Run workflow → main 即可补发。
+
+main 每次推送或手动运行成功后自动发布 [最新报告](https://z42-lang.github.io/Benchmarks/report.html)。工作流先核对报告中的提交和轮数，部署前再确认提交仍为 main 最新版本。只有发布任务获得 Pages 写权限。PR 和其他分支只验证页面并提供下载。历史提交仍通过对应的 Actions 运行查看。
+
+未开启 Pages 时，main 检查提示设置入口并保留下载包。需要暂停发布可将仓库 Actions 变量 `BENCHMARK_PAGES` 设为 `false`，现有页面会保留。删除变量后恢复自动发布。
