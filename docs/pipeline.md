@@ -2,7 +2,7 @@
 
 目标是让开发机、CI 和设备实验室共用一个 z42 入口。主控在开发机或 CI 上运行，设备只执行已打包的测试任务。上传失败时可直接使用本地结果。
 
-**当前实现**包括 `check`、`list`、`fetch <id>`、`probe [id]`、`smoke [case-id]` 和 `report <run-id>`。Linux x64 的 [四用例冒烟测试](../tools/bench/README.md) 已支持本地构建、验算、单轮采样和报告重建。以下流水线、文件格式和其余命令是设计草案，尚未实现。
+**当前实现**包括 `check`、`list`、`fetch <id>`、`probe [id]`、`smoke [case-id]` 和 `report <run-id>`。Linux x64 的 [四用例冒烟测试](../tools/bench/README.md) 已支持本地构建、验算、单轮采样、离线图表与报告重建。以下流水线、文件格式和其余命令是设计草案，尚未实现。
 
 ## 一次运行的流程
 
@@ -57,7 +57,7 @@
 | `plan.json` | 冻结的任务矩阵、轮次、种子、规格版本与目标配置 |
 | `manifest.json` | 格式版本、提交与工作区差异摘要、工具链、设备、产物及输入摘要 |
 | `samples.jsonl` | 每行一条请求、响应、后端读数及校验结论，含失败和缺失原因 |
-| `summary.json`、`report.md` | 机器可读统计和面向人的报告，均可由归档重建 |
+| `summary.json`、`report.md`、`report.html` | 机器可读统计和面向人的报告，均可由归档重建 |
 | `logs/` | 构建与设备诊断，默认仅本地保存 |
 | `upload/receipt.json` | 服务端确认的运行 ID、内容摘要、接收时间及结果地址 |
 

@@ -4,6 +4,20 @@
 
 Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重建。正式多轮统计和排名仍在规划中。
 
+## 查看对比结果
+
+打开运行目录下的 `report.html`。报告可离线使用，支持切换 CPU 时间与墙钟时间、选择 C# 或 Python 作为基线。展开每项的“原始读数”即可核对操作数、时钟刻度和输入摘要。
+
+![Linux x64 单轮冒烟测试示例，左侧是每次操作的 CPU 时间，右侧是进程峰值内存](docs/report-preview.png)
+
+图中为一次 Linux x64 冒烟测试。每个用例、每项指标分别从零开始缩放，条形长度只在同一组内可比。倍数等于 z42 的消耗量除以基线消耗量。例如整数求和的 CPU 比值为 7×，表示本轮 z42 消耗的 CPU 时间是 C# 的 7 倍。峰值内存为 0.6×，表示少约 40%。单轮读数不能代替多轮统计。
+
+| 文件 | 适用场景 |
+|---|---|
+| `report.html` | 本地交互查看、单文件分享 |
+| `report.md` | 在 PR 中粘贴双基线对比表和原始读数 |
+| `summary.json` | CI 或后续趋势分析读取数值，CPU 精度不足时保留原始刻度和空值 |
+
 ## 从这里开始
 
 - [端到端运行流程](docs/pipeline.md) 说明 z42 主控如何准备版本、构建打包、执行测试并上传结构化结果。
@@ -45,7 +59,7 @@ z42 run tools/bench -- smoke
 
 z42 nightly 地址会滚动。若发布物已变化，请使用[锁文件对应的离线归档](docs/toolchains.md)或核对并同步更新锁文件和 smoke 配置。
 
-运行成功后查看 `artifacts/smoke-<UUID>/report.md`。用 `z42 run tools/bench -- report smoke-<UUID>` 从原始记录重建报告，参数为运行目录名。详见[采样范围与精度](tools/bench/README.md)。
+运行成功后查看 `artifacts/smoke-<UUID>/report.html`。用 `z42 run tools/bench -- report smoke-<UUID>` 从原始记录重建报告，参数为运行目录名。详见[采样范围与精度](tools/bench/README.md)。
 
 ## 目录约定
 
