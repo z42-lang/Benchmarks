@@ -1,6 +1,6 @@
 {
-  "z42": "z42-0.9.0-nightly-20261216",
-  "ci_z42": "z42-0.8.0",
+  "z42": "z42-nightly",
+  "z42_jit": true,
   "dotnet_sdk": "dotnet-sdk-11.0.101",
   "dotnet": "dotnet-runtime-11.0.1",
   "python": "cpython-3.14.11",

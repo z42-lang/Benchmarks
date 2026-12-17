@@ -32,7 +32,7 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
         Require(!rows.ContainsKey(key) && row.Get("status").AsString() == "ok", "failed or duplicate " + id);
         rows.Set(key, row);
     }
-    Require(rows.Count() == 3 * (count + 2), name + " unexpected sample count");
+    Require(rows.Count() == Variants(plan).Length * (count + 2), name + " unexpected sample count");
     var unit = legacy ? "element" : config.Get("unit").AsString();
     var track = legacy ? "matched" : config.Get("track").AsString();
     var item = JsonValue.OfObject();
@@ -47,7 +47,7 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
     item.Set("input_sha256", config.Get("input_sha256"));
     var metrics = JsonValue.OfObject();
     item.Set("metrics", metrics);
-    foreach (var language in ["z42", "csharp", "python"]) {
+    foreach (var language in Variants(plan)) {
         for (int i = 0; i < count; i++) {
             var key = language + "-verify-" + i.ToString();
             Require(rows.ContainsKey(key), "missing " + prefix + key);
@@ -76,7 +76,8 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
         metric.Set("peak_rss_bytes", JsonValue.OfLong(peak));
         metric.Set("peak_mib", JsonValue.OfDouble((double)peak / 1048576.0));
         metrics.Set(language, metric);
-        var version = plan.Get(language == "csharp" ? "dotnet" : language).AsString();
+        var version = plan.Get(PackageKey(language)).AsString();
+        if (PackageKey(language) == "z42" && plan.ContainsKey("z42_version")) version = plan.Get("z42_version").AsString();
         metric.Set("version", JsonValue.OfString(version));
     }
     return item;
@@ -88,7 +89,8 @@ JsonValue VerifiedSummary(string run) {
     var dir = "artifacts/" + run + "/";
     var plan = JsonValue.Parse(File.ReadAllText(dir + "manifest.json"));
     long format = plan.Get("format").AsLong();
-    Require((format == 1 || format == 2) && plan.Get("run").AsString() == run, "unexpected smoke manifest");
+    Require((format == 1 || format == 2 || format == 3) && plan.Get("run").AsString() == run, "unexpected smoke manifest");
+    Require((format == 3) == plan.ContainsKey("z42_jit"), "unexpected VM mode metadata");
     var summary = JsonValue.OfArray();
     if (format == 1) {
         summary.Add(CaseSummary(plan, plan, dir, true));
@@ -104,8 +106,9 @@ JsonValue VerifiedSummary(string run) {
         }
     }
     var index = JsonValue.OfObject();
-    index.Set("format", JsonValue.OfLong(1));
+    index.Set("format", JsonValue.OfLong(format == 3 ? 2 : 1));
     index.Set("run", plan.Get("run"));
+    if (plan.ContainsKey("z42_sha256")) index.Set("z42_sha256", plan.Get("z42_sha256"));
     index.Set("platform", plan.Get("platform"));
     index.Set("ticks_per_second", plan.Get("ticks_per_second"));
     index.Set("cases", summary);

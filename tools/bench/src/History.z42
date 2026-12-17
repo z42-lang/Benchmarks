@@ -18,6 +18,10 @@ void Comparable(JsonValue first, JsonValue current) {
     Require(a.Length() == b.Length(), "different case sets");
     for (int i = 0; i < a.Length(); i++) {
         var name = a.At(i).Get("case").AsString();
+        var metrics = a.At(i).Get("metrics");
+        var other = b.At(i).Get("metrics");
+        Require(metrics.Count() == other.Count(), "different execution modes");
+        foreach (var variant in MetricKeys(metrics)) Require(other.ContainsKey(variant), "missing " + variant);
         foreach (var key in ["case", "version", "track", "unit", "input_sha256", "elements", "iterations", "warmup"]) {
             SameField(a.At(i), b.At(i), key, name);
         }
@@ -69,7 +73,7 @@ JsonValue HistoryData(JsonValue runs) {
     for (int i = 0; i < cases.Length(); i++) {
         var row = JsonValue.OfObject();
         row.Set("case", cases.At(i).Get("case"));
-        foreach (var lang in ["z42", "csharp", "python"]) {
+        foreach (var lang in MetricKeys(cases.At(i).Get("metrics"))) {
             var metrics = JsonValue.OfObject();
             bool same = SamePackage(runs, lang);
             foreach (var key in ["cpu_ns_per_op", "wall_ns_per_op", "peak_mib"]) {
@@ -86,24 +90,29 @@ JsonValue HistoryData(JsonValue runs) {
 string HistoryMarkdown(JsonValue data) {
     var runs = data.Get("runs");
     var rows = data.Get("comparisons");
+    var variants = MetricKeys(rows.At(0));
     var text = "# 性能变化 · Linux x64\n\n最后一次相对第一次的变化。正值表示消耗增加。单轮差异仅供复测，不判定回归。\n\n"
         + "| 用例 | 语言 | CPU ns/op | 墙钟 ns/op | 峰值 MiB |\n|---|---|---:|---:|---:|\n";
     for (int i = 0; i < rows.Length(); i++) {
         var row = rows.At(i);
-        foreach (var lang in ["z42", "csharp", "python"]) {
+        foreach (var lang in variants) {
             var values = row.Get(lang);
-            text += "| " + Escape(row.Get("case").AsString()) + " | " + lang;
+            text += "| " + Escape(row.Get("case").AsString()) + " | " + Label(lang);
             foreach (var key in ["cpu_ns_per_op", "wall_ns_per_op", "peak_mib"]) {
                 text += " | " + ChangeText(values.Get(key));
             }
             text += " |\n";
         }
     }
-    text += "\n| 顺序 | 运行 ID | z42 | .NET | Python |\n|---|---|---|---|---|\n";
+    text += "\n| 顺序 | 运行 ID |";
+    foreach (var variant in variants) text += " " + Label(variant) + " |";
+    text += "\n|---|---|";
+    foreach (var variant in variants) text += "---|";
+    text += "\n";
     for (int i = 0; i < runs.Length(); i++) {
         var run = runs.At(i);
         text += "| " + (i + 1).ToString() + " | " + Escape(run.Get("run").AsString());
-        foreach (var lang in ["z42", "csharp", "python"]) text += " | " + Escape(HistoryVersion(run, lang));
+        foreach (var lang in variants) text += " | " + Escape(HistoryVersion(run, lang));
         text += " |\n";
     }
     return text;
@@ -141,7 +150,7 @@ void History(string[] args) {
 
 bool SamePackage(JsonValue runs, string lang) {
     var first = runs.At(0);
-    var key = lang == "csharp" ? "dotnet" : lang;
+    var key = PackageKey(lang);
     for (int i = 1; i < runs.Length(); i++) {
         var run = runs.At(i);
         if (HistoryVersion(run, lang) != HistoryVersion(first, lang)) return false;

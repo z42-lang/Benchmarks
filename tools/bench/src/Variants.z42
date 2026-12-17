@@ -1,0 +1,52 @@
+namespace Bench;
+using Std.Json;
+
+// Archives before format 3 did not specify the VM mode.
+string[] ModeKeys(bool legacy, bool jit) {
+    if (legacy) return ["z42", "csharp", "python"];
+    if (jit) return ["z42-interp", "z42-jit", "csharp", "python"];
+    return ["z42-interp", "csharp", "python"];
+}
+
+string[] Variants(JsonValue plan) {
+    if (!plan.ContainsKey("z42_jit")) return ModeKeys(true, false);
+    Require(plan.Get("z42_jit").IsBool(), "z42_jit must be boolean");
+    return ModeKeys(false, plan.Get("z42_jit").AsBool());
+}
+
+string[] MetricKeys(JsonValue metrics) {
+    return ModeKeys(metrics.ContainsKey("z42"), metrics.ContainsKey("z42-jit"));
+}
+
+string PackageKey(string variant) {
+    if (variant == "csharp") return "dotnet";
+    if (variant == "python") return "python";
+    Require(variant == "z42" || variant == "z42-jit" || variant == "z42-interp", "unknown variant " + variant);
+    return "z42";
+}
+
+string Label(string variant) {
+    if (variant == "z42-jit") return "z42 JIT";
+    if (variant == "z42-interp") return "z42 解释";
+    if (variant == "csharp") return "C#";
+    if (variant == "python") return "Python";
+    return "z42";
+}
+
+void CheckVariants() {
+    var plan = JsonValue.OfObject();
+    Require(Variants(plan)[0] == "z42", "legacy archive mode");
+    for (int flag = 0; flag < 2; flag++) {
+        bool jit = flag == 1;
+        plan.Set("z42_jit", JsonValue.OfBool(jit));
+        var keys = Variants(plan);
+        var metrics = JsonValue.OfObject();
+        foreach (var key in keys) metrics.Set(key, JsonValue.OfNull());
+        Require(metrics.Count() == (jit ? 4 : 3) && metrics.ContainsKey("z42-interp")
+            && metrics.ContainsKey("z42-jit") == jit && metrics.ContainsKey("csharp")
+            && metrics.ContainsKey("python"), "invalid candidate set");
+        var restored = MetricKeys(metrics);
+        Require(restored.Length == keys.Length, "mode count changed");
+        for (int i = 0; i < keys.Length; i++) Require(keys[i] == restored[i], "mode order changed");
+    }
+}

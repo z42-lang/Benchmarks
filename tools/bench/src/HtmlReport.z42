@@ -39,10 +39,11 @@ code{font:12px/1.5 monospace;overflow-wrap:anywhere}
 section{gap:28px;margin:15px 0 12px}
 h3{font-size:13px;margin:0 0 7px;color:#455971}
 .measurement{height:28px;gap:7px;font-size:13px}
-.measurement span{width:44px}
+.measurement span{width:65px}
 .measurement strong{min-width:54px;text-align:right}
 i{flex:1;background:#f0f3f7;border-radius:3px;overflow:hidden}
 i b{display:block;height:9px;border-radius:3px;background:#108574}
+.z42-interp i b{background:#8750ae}
 .csharp i b{background:#536bc3}
 .python i b{background:#da9035}
 .ratio{border-top:1px solid #e5eaf0;margin-top:8px;padding-top:9px;font-size:13px}
@@ -63,7 +64,7 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
 <h1>跨语言性能对比</h1>
 <p>条形越短，消耗越少。每个用例的两项指标独立缩放。比值小于 1 表示 z42 消耗更少。</p>
 <input id="cpu" type="radio" name="time" checked><input id="wall" type="radio" name="time">
-<input id="cs" type="radio" name="base" checked><input id="py" type="radio" name="base">
+<input id="cs" type="radio" name="base"><input id="py" type="radio" name="base" checked>
 <nav>
 <div class="group"><span>时间指标</span><label for="cpu">CPU 时间</label><label for="wall">墙钟时间</label></div>
 <div class="group"><span>对比基线</span><label for="cs">C#</label><label for="py">Python</label></div>
@@ -71,16 +72,16 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
 """;
     bool aggregate = index.ContainsKey("commit");
     if (aggregate) {
-        html = html.Replace("单轮冒烟测试", "三轮中位数").Replace("<h1>跨语言性能对比</h1>",
+        html = html.Replace("单轮冒烟测试", index.Get("rounds").AsLong().ToString() + "轮中位数").Replace("<h1>跨语言性能对比</h1>",
             "<h1>跨语言性能对比</h1><p>提交 <code>" + Escape(index.Get("commit").AsString())
-            + "</code> · <a href='history.html'>查看三轮趋势</a></p>");
+            + "</code> · <a href='history.html'>查看各轮趋势</a></p>");
     }
     var cases = index.Get("cases");
-    for (int i = 0; i < cases.Length(); i++) html += CaseCard(cases.At(i), aggregate);
+    for (int i = 0; i < cases.Length(); i++) html += CaseCard(cases.At(i), aggregate ? index.Get("rounds").AsLong().ToString() : "");
     var metrics = cases.At(0).Get("metrics");
     html += "</div><footer>运行版本";
-    foreach (var lang in ["z42", "csharp", "python"]) {
-        html += "　" + Escape(metrics.Get(lang).Get("version").AsString());
+    foreach (var lang in MetricKeys(metrics)) {
+        html += "　" + Label(lang) + " " + Escape(metrics.Get(lang).Get("version").AsString());
     }
     return html + "<br>时间按逻辑操作归一化。CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
         + " 刻度，任一轮低于 10 刻度时不换算。峰值为独立内存轮的进程 VmHWM，含运行时和输入。仅供复测，不用于排名。"

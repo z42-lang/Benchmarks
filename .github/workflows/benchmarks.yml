@@ -22,16 +22,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Bootstrap the pinned z42 SDK
+      - name: Bootstrap the latest nightly z42 SDK
         shell: bash
         run: |
           set -euo pipefail
-          id=$(jq -er .ci_z42 profiles/linux-x64.smoke.json)
-          package=$(jq -ce --arg id "$id" '.[] | select(.id == $id)' profiles/linux-x64.lock.json)
-          digest=$(jq -er '.sha256 | select(test("^[0-9a-f]{64}$"))' <<< "$package")
+          asset=z42-sdk-nightly-linux-x64.tar.gz
+          digest=$(curl -fsSL --retry 3 https://api.github.com/repos/z42-lang/z42/releases/tags/nightly |
+            jq -er --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest | capture("^sha256:(?<hash>[0-9a-f]{64})$").hash')
+          echo "Z42_NIGHTLY_SHA256=$digest" >> "$GITHUB_ENV"
           archive="artifacts/toolchains/$digest.tar.gz"
           mkdir -p artifacts/toolchains "$RUNNER_TEMP/z42"
-          curl -fsSL --retry 3 --max-time 180 --proto '=https' -o "$archive" "$(jq -er .url <<< "$package")"
+          curl -fsSL --retry 3 --max-time 180 --proto '=https' -o "$archive" "https://github.com/z42-lang/z42/releases/download/nightly/$asset"
           echo "$digest  $archive" | sha256sum --check
           tar -xzf "$archive" -C "$RUNNER_TEMP/z42"
           echo "$RUNNER_TEMP/z42" >> "$GITHUB_PATH"
@@ -41,7 +42,7 @@ jobs:
           z42 run tools/bench -- check
           z42 run tools/bench --no-build -- prepare-ci
 
-      - name: Run three rounds and write the job summary
+      - name: Rotate all execution modes and write the job summary
         run: z42 run tools/bench --no-build -- ci
 
       - name: Archive the validated report

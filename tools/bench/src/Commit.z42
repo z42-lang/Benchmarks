@@ -4,7 +4,7 @@ using Std.Json;
 
 void PrepareCI() {
     var plan = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
-    foreach (var key in ["ci_z42", "dotnet_sdk", "dotnet", "python"]) {
+    foreach (var key in ["z42", "dotnet_sdk", "dotnet", "python"]) {
         Toolchains(plan.Get(key).AsString(), false);
     }
 }
@@ -23,19 +23,18 @@ JsonValue MedianMetric(JsonValue runs, int slot, string lang) {
             else values.Add(value);
         }
         if (missing) metric.Set(key, JsonValue.OfNull());
-        else if (key == "cpu_ticks" || key == "wall_ns" || key == "peak_rss_bytes") {
-            metric.Set(key, JsonValue.OfLong((long)CompleteMedian(values).AsDouble()));
-        } else metric.Set(key, CompleteMedian(values));
+        else metric.Set(key, CompleteMedian(values));
     }
     metric.Set("version", runs.At(0).Get("cases").At(slot).Get("metrics").Get(lang).Get("version"));
     return metric;
 }
 
 JsonValue Aggregate(JsonValue runs, string revision) {
-    Require(runs.Length() == 3, "expected three complete rounds");
+    Require(runs.Length() == MetricKeys(runs.At(0).Get("cases").At(0).Get("metrics")).Length, "incomplete rotation");
     var report = JsonValue.OfObject();
-    report.Set("format", JsonValue.OfLong(1));
+    report.Set("format", JsonValue.OfLong(2));
     report.Set("commit", JsonValue.OfString(revision));
+    if (runs.At(0).ContainsKey("z42_sha256")) report.Set("z42_sha256", runs.At(0).Get("z42_sha256"));
     report.Set("platform", runs.At(0).Get("platform"));
     report.Set("target", JsonValue.OfString("linux-x64"));
     report.Set("ticks_per_second", runs.At(0).Get("ticks_per_second"));
@@ -48,7 +47,7 @@ JsonValue Aggregate(JsonValue runs, string revision) {
             item.Set(key, first.At(i).Get(key));
         }
         var metrics = JsonValue.OfObject();
-        foreach (var lang in ["z42", "csharp", "python"]) {
+        foreach (var lang in MetricKeys(first.At(i).Get("metrics"))) {
             Require(SamePackage(runs, lang), "package changed: " + lang);
             metrics.Set(lang, MedianMetric(runs, i, lang));
         }
@@ -79,8 +78,8 @@ void CommitReport() {
     git.EnsureSuccess();
     var profile = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
     var runs = JsonValue.OfArray();
-    for (int i = 0; i < 3; i++) {
-        var id = RunSmoke("", profile.Get("ci_z42").AsString(), i);
+    for (int i = 0; i < Variants(profile).Length; i++) {
+        var id = RunSmoke("", profile.Get("z42").AsString(), i);
         var run = VerifiedSummary(id);
         if (i > 0) Comparable(runs.At(0), run);
         runs.Add(run);

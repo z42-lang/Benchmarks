@@ -2,7 +2,7 @@
 
 在相同工作量下，分别回答两个问题：z42 相对 C# 和 Python 消耗多少 CPU 时间？需要多少内存？首期目标为桌面端 z42 SDK、.NET 11（C#）与 CPython，后续扩展到移动端、嵌入式 Linux、RTOS 和裸机。
 
-Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重建。提交检查使用三轮中位数，正式统计检验和排名仍在规划中。
+Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重建。默认分别测量 z42 解释执行、z42 JIT、C# 和 Python，提交检查使用四轮中位数，正式统计检验和排名仍在规划中。
 
 ## 按提交查看结果
 
@@ -11,15 +11,15 @@ Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重�
 [打开 Benchmarks 工作流](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml) · [查看 main 提交记录](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml?query=branch%3Amain)
 
 1. 在提交或 PR 的 Checks 里打开 **Benchmarks → benchmark**，进入该次运行的 **Summary**，直接查看四项对比表。报告中标注了实际测试的 Git SHA。
-2. 在 **Artifacts** 下载对应的 `benchmarks-<SHA>`，解压后打开 `report.html`，点击“查看三轮趋势”进入 `history.html`。下载需要登录 GitHub，报告包保留 30 天。
-3. 在本地复现，可用 [z42 0.8.0 Linux x64](https://github.com/z42-lang/z42/releases/tag/v0.8.0) 执行以下命令。输出位于 `artifacts/commit/`。
+2. 在 **Artifacts** 下载对应的 `benchmarks-<SHA>`，解压后打开 `report.html`，点击“查看各轮趋势”进入 `history.html`。下载需要登录 GitHub，报告包保留 30 天。
+3. 在本地复现，可用 [z42 最新 nightly Linux x64](https://github.com/z42-lang/z42/releases/tag/nightly) 执行以下命令。输出位于 `artifacts/commit/`。
 
 ```sh
 z42 run tools/bench -- prepare-ci
 z42 run tools/bench -- ci
 ```
 
-CI 每轮轮换三种语言的执行顺序，分别取三轮 CPU、墙钟时间和峰值内存的中位数。共享主机可能不同，跨提交波动需在固定机器复测。GitHub 仓库文件页显示 HTML 源码，启用 [自动发布](tools/bench/README.md#提交报告与自动发布) 后，main 测试通过即可在线查看 [最新交互报告](https://z42-lang.github.io/benchmarks/report.html)。
+报告默认以 Python 为基线，分别查看 z42 解释执行和 JIT 的比值。无 JIT 的目标只测 z42 解释执行与两种对照语言。CI 按配置数量轮换执行顺序，分别取 CPU、墙钟时间和峰值内存的中位数。共享主机可能不同，跨提交波动需在固定机器复测。GitHub 仓库文件页显示 HTML 源码，启用 [自动发布](tools/bench/README.md#提交报告与自动发布) 后，main 测试通过即可在线查看 [最新交互报告](https://z42-lang.github.io/benchmarks/report.html)。
 
 ## 查看对比结果
 
@@ -27,7 +27,7 @@ CI 每轮轮换三种语言的执行顺序，分别取三轮 CPU、墙钟时间�
 
 ![Linux x64 单轮冒烟测试示例，左侧是每次操作的 CPU 时间，右侧是进程峰值内存](docs/report-preview.png)
 
-图中为一次 Linux x64 冒烟测试。每个用例、每项指标分别从零开始缩放，条形长度只在同一组内可比。倍数等于 z42 的消耗量除以基线消耗量。例如整数求和的 CPU 比值为 7×，表示本轮 z42 消耗的 CPU 时间是 C# 的 7 倍。峰值内存为 0.6×，表示少约 40%。单轮读数不能代替多轮统计。
+图中为加入解释执行分组前的 Linux x64 冒烟测试。每个用例、每项指标分别从零开始缩放，条形长度只在同一组内可比。倍数等于 z42 的消耗量除以基线消耗量。例如整数求和的 CPU 比值为 7×，表示本轮 z42 消耗的 CPU 时间是 C# 的 7 倍。峰值内存为 0.6×，表示少约 40%。单轮读数不能代替多轮统计。
 
 | 文件 | 适用场景 |
 |---|---|
@@ -56,7 +56,7 @@ z42 run tools/bench -- history smoke-<首次UUID> smoke-<第二次UUID> smoke-<�
 - [覆盖计划](docs/coverage.md) 列出基础操作、语法机制、标准库和算法的拆分方式。
 - [示例规格](src/assets/spec/cases/algorithm/binary_search.json) 规定输入、执行步骤、计量单位和预期输出。
 
-仓库工具统一使用 z42。在仓库根目录使用 z42 SDK 0.9.0 运行以下命令。
+仓库工具统一使用 z42。在仓库根目录使用 最新 z42 nightly SDK 运行以下命令。
 
 ```sh
 z42 run tools/bench -- check
@@ -72,7 +72,7 @@ z42 run tools/bench -- check --gaps
 在 Linux x64 仓库根目录准备 [smoke 配置](profiles/linux-x64.smoke.json) 指定的四个包。需有 z42 SDK、tar、uname、getconf 和可读的 procfs。下载还需 curl。已准备好的包可以跳过 fetch。
 
 ```sh
-z42 run tools/bench -- fetch z42-0.9.0-nightly-20261216
+z42 run tools/bench -- fetch z42-nightly
 z42 run tools/bench -- fetch dotnet-sdk-11.0.101
 z42 run tools/bench -- fetch dotnet-runtime-11.0.1
 z42 run tools/bench -- fetch cpython-3.14.11
@@ -88,7 +88,7 @@ z42 run tools/bench -- smoke
 | `stdlib.list_append` | 从空列表逐项追加，包含扩容 | 追加 |
 | `algorithm.binary_search` | 手写二分查找第一个不小于目标的位置 | 查询 |
 
-z42 nightly 地址会滚动。若发布物已变化，请使用[锁文件对应的离线归档](docs/toolchains.md)或核对并同步更新锁文件和 smoke 配置。
+每次 `prepare-ci` 或 `fetch z42-nightly` 解析最新发布并校验摘要。后续 `smoke` 和 `ci` 复用本次准备的版本，详见[工具链说明](docs/toolchains.md)。
 
 运行成功后查看 `artifacts/smoke-<UUID>/report.html`。用 `z42 run tools/bench -- report smoke-<UUID>` 从原始记录重建报告，参数为运行目录名。详见[采样范围与精度](tools/bench/README.md)。
 
