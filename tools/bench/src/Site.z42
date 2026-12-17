@@ -65,13 +65,20 @@ void BuildSite(string[] args) {
         SiteId(args[i]);
         var src = "artifacts/" + args[i] + "/";
         var data = JsonValue.Parse(File.ReadAllText(src + "summary.json"));
-        Require(data.Get("format").AsLong() == 1 && data.Get("commit").AsString() == revision, "wrong format or commit");
+        Require(data.Get("format").AsLong() == 2 && data.Get("commit").AsString() == revision, "wrong format or commit");
         var id = data.Get("target").AsString();
         Require(known.ContainsKey(id) && !seen.Contains(id), "unknown or duplicate target " + id);
         seen.Add(id);
         var entry = known.Get(id);
         Require(entry.Get("platform").AsString() == data.Get("platform").AsString(), "platform mismatch " + id);
-        Require(data.Get("rounds").AsLong() == 3 && data.Get("cases").IsArray() && data.Get("cases").Length() > 0, "invalid smoke summary");
+        Require(data.Get("cases").IsArray() && data.Get("cases").Length() > 0, "invalid smoke summary");
+        for (int j = 0; j < data.Get("cases").Length(); j++) {
+            var metrics = data.Get("cases").At(j).Get("metrics");
+            Require(metrics.ContainsKey("z42-interp"), "missing interpreter");
+            var variants = MetricKeys(metrics);
+            Require(data.Get("rounds").AsLong() == variants.Length && metrics.Count() == variants.Length, "incomplete rotation");
+            foreach (var variant in variants) Require(metrics.ContainsKey(variant), "missing " + variant);
+        }
         var dir = "platforms/" + id + "/";
         entry.Set("path", JsonValue.OfString(dir));
         entry.Set("rounds", data.Get("rounds"));

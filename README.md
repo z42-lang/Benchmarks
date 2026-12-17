@@ -2,7 +2,7 @@
 
 在相同工作量下，分别回答两个问题：z42 相对 C# 和 Python 消耗多少 CPU 时间？需要多少内存？首期目标为桌面端 z42 SDK、.NET 11（C#）与 CPython，后续扩展到移动端、嵌入式 Linux、RTOS 和裸机。
 
-Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重建。提交检查使用三轮中位数，正式统计检验和排名仍在规划中。
+Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重建。默认分别测量 z42 解释执行、z42 JIT、C# 和 Python，提交检查使用四轮中位数，正式统计检验和排名仍在规划中。
 
 ## 按提交查看结果
 
@@ -11,7 +11,7 @@ Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重�
 [打开 Benchmarks 工作流](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml) · [查看 main 提交记录](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml?query=branch%3Amain)
 
 1. 在提交或 PR 的 Checks 里打开 **Benchmarks → benchmark**，进入该次运行的 **Summary**，直接查看四项对比表。报告中标注了实际测试的 Git SHA。
-2. 在 **Artifacts** 下载对应的 `benchmarks-<SHA>`，解压后打开 `report.html`，点击“查看三轮趋势”进入 `history.html`。下载需要登录 GitHub，报告包保留 30 天。
+2. 在 **Artifacts** 下载对应的 `benchmarks-<SHA>`，解压后打开 `report.html`，点击“查看各轮趋势”进入 `history.html`。下载需要登录 GitHub，报告包保留 30 天。
 3. 在本地复现，可用 [z42 最新 nightly Linux x64](https://github.com/z42-lang/z42/releases/tag/nightly) 执行以下命令。输出位于 `artifacts/commit/`。
 
 ```sh
@@ -19,7 +19,7 @@ z42 run tools/bench -- prepare-ci
 z42 run tools/bench -- ci
 ```
 
-CI 每轮轮换三种语言的执行顺序，分别取三轮 CPU、墙钟时间和峰值内存的中位数。共享主机可能不同，跨提交波动需在固定机器复测。GitHub 仓库文件页显示 HTML 源码，启用 [自动发布](tools/bench/README.md#提交报告与自动发布) 后，main 测试通过即可在线查看 [最新交互报告](https://z42-lang.github.io/benchmarks/report.html)。
+报告默认以 Python 为基线，分别查看 z42 解释执行和 JIT 的比值。无 JIT 的目标只测 z42 解释执行与两种对照语言。CI 按配置数量轮换执行顺序，分别取 CPU、墙钟时间和峰值内存的中位数。共享主机可能不同，跨提交波动需在固定机器复测。GitHub 仓库文件页显示 HTML 源码，启用 [自动发布](tools/bench/README.md#提交报告与自动发布) 后，main 测试通过即可在线查看 [最新交互报告](https://z42-lang.github.io/benchmarks/report.html)。
 
 ## 查看对比结果
 
@@ -27,7 +27,7 @@ CI 每轮轮换三种语言的执行顺序，分别取三轮 CPU、墙钟时间�
 
 ![Linux x64 单轮冒烟测试示例，左侧是每次操作的 CPU 时间，右侧是进程峰值内存](docs/report-preview.png)
 
-图中为一次 Linux x64 冒烟测试。每个用例、每项指标分别从零开始缩放，条形长度只在同一组内可比。倍数等于 z42 的消耗量除以基线消耗量。例如整数求和的 CPU 比值为 7×，表示本轮 z42 消耗的 CPU 时间是 C# 的 7 倍。峰值内存为 0.6×，表示少约 40%。单轮读数不能代替多轮统计。
+图中为加入解释执行分组前的 Linux x64 冒烟测试。每个用例、每项指标分别从零开始缩放，条形长度只在同一组内可比。倍数等于 z42 的消耗量除以基线消耗量。例如整数求和的 CPU 比值为 7×，表示本轮 z42 消耗的 CPU 时间是 C# 的 7 倍。峰值内存为 0.6×，表示少约 40%。单轮读数不能代替多轮统计。
 
 | 文件 | 适用场景 |
 |---|---|

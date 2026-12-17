@@ -42,7 +42,7 @@ jobs:
           z42 run tools/bench -- check
           z42 run tools/bench --no-build -- prepare-ci
 
-      - name: Run three rounds and write the job summary
+      - name: Rotate all execution modes and write the job summary
         run: z42 run tools/bench --no-build -- ci
 
       - name: Archive the validated report

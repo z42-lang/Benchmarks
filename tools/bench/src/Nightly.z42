@@ -11,7 +11,7 @@ void CheckNightlyHash(string hash) {
 
 string LatestDigest() {
     // CI already verified the bootstrap archive. Reuse that exact build even
-    // if the rolling release changes between bootstrap and the three rounds.
+    // if the rolling release changes between bootstrap and the full rotation.
     var bootstrap = Environment.GetEnvironmentVariable("Z42_NIGHTLY_SHA256", "");
     if (bootstrap != "") return bootstrap;
     var response = new Process("curl").Arg("-fsSL").Arg("--retry").Arg("3").Arg("--max-time").Arg("60")
