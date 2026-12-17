@@ -1,0 +1,103 @@
+name: Benchmarks
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    # Same-repository PR commits already have a push check.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Bootstrap the pinned z42 SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=$(jq -er .ci_z42 profiles/linux-x64.smoke.json)
+          package=$(jq -ce --arg id "$id" '.[] | select(.id == $id)' profiles/linux-x64.lock.json)
+          digest=$(jq -er '.sha256 | select(test("^[0-9a-f]{64}$"))' <<< "$package")
+          archive="artifacts/toolchains/$digest.tar.gz"
+          mkdir -p artifacts/toolchains "$RUNNER_TEMP/z42"
+          curl -fsSL --retry 3 --max-time 180 --proto '=https' -o "$archive" "$(jq -er .url <<< "$package")"
+          echo "$digest  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP/z42"
+          echo "$RUNNER_TEMP/z42" >> "$GITHUB_PATH"
+
+      - name: Verify inputs and fetch locked packages
+        run: |
+          z42 run tools/bench -- check
+          z42 run tools/bench --no-build -- prepare-ci
+
+      - name: Run three rounds and write the job summary
+        run: z42 run tools/bench --no-build -- ci
+
+      - name: Archive the validated report
+        id: report
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmarks-${{ github.sha }}
+          path: |
+            artifacts/commit/report.html
+            artifacts/commit/history.html
+            artifacts/commit/report.md
+            artifacts/commit/summary.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Link the interactive report on the check
+        env:
+          REPORT_URL: ${{ steps.report.outputs.artifact-url }}
+        run: |
+          echo "::notice title=Benchmark report::Download and open report.html — $REPORT_URL"
+          echo "[Download report.html and history.html]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Make report.html the Pages landing page
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          cp artifacts/commit/{report.html,history.html,report.md,summary.json} "$RUNNER_TEMP/site/"
+          cp "$RUNNER_TEMP/site/report.html" "$RUNNER_TEMP/site/index.html"
+
+      - name: Stage the latest main report for Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  publish:
+    needs: benchmark
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: benchmark-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}report.html
+    steps:
+      - name: Avoid deploying a superseded commit
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then echo "deploy=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Publish report.html
+        if: steps.current.outputs.deploy == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -151,11 +151,17 @@ void PrepareCase(JsonValue config, string root) {
 }
 
 void Smoke(string selected) {
+    RunSmoke(selected, "", 0);
+}
+
+string RunSmoke(string selected, string candidate, int rotation) {
     Check(false);
     var platform = new Process("uname").Arg("-sm").Run();
     platform.EnsureSuccess();
     Require(platform.Stdout.Trim() == "Linux x86_64", "smoke requires Linux x64");
     var plan = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
+    if (candidate != "") plan.Set("z42", JsonValue.OfString(candidate));
+    plan.Set("rotation", JsonValue.OfLong(rotation));
     var all = plan.Get("cases");
     var names = JsonValue.OfObject();
     var cases = JsonValue.OfArray();
@@ -189,7 +195,9 @@ void Smoke(string selected) {
             var name = config.Get("case").AsString();
             var folder = dir + name + "/";
             Console.WriteLine(stage + " " + name);
-            foreach (var language in ["z42", "csharp", "python"]) {
+            string[] languages = ["z42", "csharp", "python"];
+            for (int position = 0; position < languages.Length; position++) {
+                var language = languages[(position + rotation) % languages.Length];
                 if (stage == "verify") {
                     var checks = config.Get("checks");
                     for (int j = 0; j < checks.Length(); j++) {
@@ -208,6 +216,7 @@ void Smoke(string selected) {
     }
     SmokeReport(run);
     Console.WriteLine("Smoke passed: " + dir);
+    return run;
 }
 
 // A local label, independent of host names and hardware serial numbers.

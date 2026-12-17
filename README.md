@@ -2,7 +2,22 @@
 
 在相同工作量下，分别回答两个问题：z42 相对 C# 和 Python 消耗多少 CPU 时间？需要多少内存？首期目标为桌面端 z42 SDK、.NET 11（C#）与 CPython，后续扩展到移动端、嵌入式 Linux、RTOS 和裸机。
 
-Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重建。正式多轮统计和排名仍在规划中。
+Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重建。提交检查使用三轮中位数，正式统计检验和排名仍在规划中。
+
+## 按提交查看结果
+
+[打开 Benchmarks 工作流](https://github.com/z42-lang/Benchmarks/actions/workflows/benchmarks.yml) · [查看 main 提交记录](https://github.com/z42-lang/Benchmarks/actions/workflows/benchmarks.yml?query=branch%3Amain)
+
+1. 在提交或 PR 的 Checks 里打开 **Benchmarks → benchmark**，进入该次运行的 **Summary**，直接查看四项对比表。报告中标注了实际测试的 Git SHA。
+2. 在 **Artifacts** 下载对应的 `benchmarks-<SHA>`，解压后打开 `report.html`，点击“查看三轮趋势”进入 `history.html`。下载需要登录 GitHub，报告包保留 30 天。
+3. 在本地复现，可用 [z42 0.8.0 Linux x64](https://github.com/z42-lang/z42/releases/tag/v0.8.0) 执行以下命令。输出位于 `artifacts/commit/`。
+
+```sh
+z42 run tools/bench -- prepare-ci
+z42 run tools/bench -- ci
+```
+
+CI 每轮轮换三种语言的执行顺序，分别取三轮 CPU、墙钟时间和峰值内存的中位数。共享主机可能不同，跨提交波动需在固定机器复测。GitHub 仓库文件页显示 HTML 源码，在线交互浏览可选用 [GitHub Pages](tools/bench/README.md#提交报告与可选发布)。
 
 ## 查看对比结果
 
@@ -52,7 +67,7 @@ z42 run tools/bench -- check --gaps
 
 ## 运行桌面冒烟测试
 
-在 Linux x64 仓库根目录准备 [smoke 配置](profiles/linux-x64.smoke.json) 指定的四个包。需有 z42 SDK、tar、uname、getconf 和可读的 procfs。代理下载还需 curl。已准备好的包可以跳过 fetch。
+在 Linux x64 仓库根目录准备 [smoke 配置](profiles/linux-x64.smoke.json) 指定的四个包。需有 z42 SDK、tar、uname、getconf 和可读的 procfs。下载还需 curl。已准备好的包可以跳过 fetch。
 
 ```sh
 z42 run tools/bench -- fetch z42-0.9.0-nightly-20261216

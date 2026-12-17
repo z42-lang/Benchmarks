@@ -64,7 +64,7 @@ string Chart(JsonValue metrics, string key, string title, string style) {
     return html + "</div>";
 }
 
-string CaseCard(JsonValue item) {
+string CaseCard(JsonValue item, bool aggregate) {
     var name = item.Get("case").AsString();
     var metrics = item.Get("metrics");
     var track = item.Get("track").AsString();
@@ -74,7 +74,7 @@ string CaseCard(JsonValue item) {
         + Chart(metrics, "cpu_ns_per_op", "CPU 时间 · ns/op", "cpu")
         + Chart(metrics, "wall_ns_per_op", "墙钟时间 · ns/op", "wall")
         + Chart(metrics, "peak_mib", "峰值内存 · MiB", "memory")
-        + "</section><details><summary>原始读数 · " + item.Get("ops").AsLong().ToString()
+        + "</section><details><summary>" + (aggregate ? "三轮中位数 · " : "原始读数 · ") + item.Get("ops").AsLong().ToString()
         + " " + Escape(item.Get("unit").AsString()) + "</summary>"
         + "<table><tr><th>语言</th><th>CPU 刻度</th><th>墙钟 ns</th><th>峰值字节</th></tr>";
     foreach (var lang in ["z42", "csharp", "python"]) {
@@ -88,8 +88,9 @@ string CaseCard(JsonValue item) {
 
 string MarkdownReport(JsonValue index) {
     var cases = index.Get("cases");
+    bool aggregate = index.ContainsKey("commit");
     var text = MarkdownOverview(cases)
-        + "单次采样仅验证流程，不用于排名。CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
+        + (aggregate ? "提交 `" + index.Get("commit").AsString() + "` 的三轮中位数。比值为两种语言各自中位数之比。任一轮 CPU 精度不足时不换算。共享主机数据仅供复测。\n\n" : "单次采样仅验证流程，不用于排名。") + "CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
         + " 个刻度，低于 10 个刻度时不换算耗时。峰值取独立内存轮的 VmHWM。\n\n";
     for (int i = 0; i < cases.Length(); i++) {
         var item = cases.At(i);

@@ -1,5 +1,14 @@
 [
   {
+    "id": "z42-0.8.0",
+    "entry": "z42",
+    "url": "https://github.com/z42-lang/z42/releases/download/v0.8.0/z42-sdk-0.8.0-linux-x64.tar.gz",
+    "sha256": "7988458356e5465679740dbbd9d7c9addb530dafa5648c7ddce3daed3f92a5fc",
+    "probe": "--version",
+    "expected": "z42 0.8.0 (linux-x64, 2026-12-16)",
+    "library": "native/libz42.so"
+  },
+  {
     "id": "z42-0.9.0-nightly-20261216",
     "entry": "z42",
     "url": "https://github.com/z42-lang/z42/releases/download/nightly/z42-sdk-nightly-linux-x64.tar.gz",

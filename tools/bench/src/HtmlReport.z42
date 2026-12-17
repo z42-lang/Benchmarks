@@ -69,14 +69,20 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
 <div class="group"><span>对比基线</span><label for="cs">C#</label><label for="py">Python</label></div>
 </nav><div class="grid">
 """;
+    bool aggregate = index.ContainsKey("commit");
+    if (aggregate) {
+        html = html.Replace("单轮冒烟测试", "三轮中位数").Replace("<h1>跨语言性能对比</h1>",
+            "<h1>跨语言性能对比</h1><p>提交 <code>" + Escape(index.Get("commit").AsString())
+            + "</code> · <a href='history.html'>查看三轮趋势</a></p>");
+    }
     var cases = index.Get("cases");
-    for (int i = 0; i < cases.Length(); i++) html += CaseCard(cases.At(i));
+    for (int i = 0; i < cases.Length(); i++) html += CaseCard(cases.At(i), aggregate);
     var metrics = cases.At(0).Get("metrics");
     html += "</div><footer>运行版本";
     foreach (var lang in ["z42", "csharp", "python"]) {
         html += "　" + Escape(metrics.Get(lang).Get("version").AsString());
     }
     return html + "<br>时间按逻辑操作归一化。CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
-        + " 刻度，低于 10 刻度时不换算。峰值为独立内存轮的进程 VmHWM，含运行时和输入。单次采样不用于排名。"
-        + "<br>运行 ID　" + Escape(index.Get("run").AsString()) + "</footer></main></body></html>";
+        + " 刻度，任一轮低于 10 刻度时不换算。峰值为独立内存轮的进程 VmHWM，含运行时和输入。仅供复测，不用于排名。"
+        + (aggregate ? "" : "<br>运行 ID　" + Escape(index.Get("run").AsString())) + "</footer></main></body></html>";
 }

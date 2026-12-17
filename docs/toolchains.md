@@ -8,6 +8,7 @@
 
 | 包 | 版本来源 | 角色 |
 |---|---|---|
+| z42 SDK 0.8.0 | [官方稳定版](https://github.com/z42-lang/z42/releases/tag/v0.8.0) | CI 主控和 CI 候选 |
 | z42 SDK 0.9.0 | [官方 nightly 和 SHA256SUMS](https://github.com/z42-lang/z42/releases/tag/nightly) | 候选编译器、VM 与 libz42 |
 | .NET SDK 11.0.101 | [微软发布清单](https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json) | C# 构建器 |
 | .NET Runtime 11.0.1 | 同一清单中的 runtime 包 | 独立启动 dotnet 与 hostfxr |

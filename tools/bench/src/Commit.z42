@@ -1,0 +1,88 @@
+namespace Bench;
+using Std.IO;
+using Std.Json;
+
+void PrepareCI() {
+    var plan = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
+    foreach (var key in ["ci_z42", "dotnet_sdk", "dotnet", "python"]) {
+        Toolchains(plan.Get(key).AsString(), false);
+    }
+}
+
+// Each raw counter has its own median. The normalized values have the same
+// denominator within a series. Never replace an unresolved CPU sample by zero.
+JsonValue MedianMetric(JsonValue runs, int slot, string lang) {
+    var metric = JsonValue.OfObject();
+    foreach (var key in ["cpu_ticks", "wall_ns", "peak_rss_bytes", "cpu_ns", "cpu_ns_per_op", "wall_ns_per_op", "peak_mib"]) {
+        var values = JsonValue.OfArray();
+        bool missing = false;
+        for (int i = 0; i < runs.Length(); i++) {
+            var value = runs.At(i).Get("cases").At(slot).Get("metrics").Get(lang).Get(key);
+            if (value.IsNull()) missing = true;
+            else if (value.IsLong()) values.Add(JsonValue.OfDouble((double)value.AsLong()));
+            else values.Add(value);
+        }
+        if (missing) metric.Set(key, JsonValue.OfNull());
+        else if (key == "cpu_ticks" || key == "wall_ns" || key == "peak_rss_bytes") {
+            metric.Set(key, JsonValue.OfLong((long)CompleteMedian(values).AsDouble()));
+        } else metric.Set(key, CompleteMedian(values));
+    }
+    metric.Set("version", runs.At(0).Get("cases").At(slot).Get("metrics").Get(lang).Get("version"));
+    return metric;
+}
+
+JsonValue Aggregate(JsonValue runs, string revision) {
+    Require(runs.Length() == 3, "expected three complete rounds");
+    var report = JsonValue.OfObject();
+    report.Set("format", JsonValue.OfLong(1));
+    report.Set("commit", JsonValue.OfString(revision));
+    report.Set("platform", runs.At(0).Get("platform"));
+    report.Set("ticks_per_second", runs.At(0).Get("ticks_per_second"));
+    report.Set("rounds", JsonValue.OfLong(runs.Length()));
+    var cases = JsonValue.OfArray();
+    var first = runs.At(0).Get("cases");
+    for (int i = 0; i < first.Length(); i++) {
+        var item = JsonValue.OfObject();
+        foreach (var key in ["case", "unit", "track", "version", "ops", "input_sha256", "warmup", "iterations", "elements"]) {
+            item.Set(key, first.At(i).Get(key));
+        }
+        var metrics = JsonValue.OfObject();
+        foreach (var lang in ["z42", "csharp", "python"]) {
+            Require(SamePackage(runs, lang), "package changed: " + lang);
+            metrics.Set(lang, MedianMetric(runs, i, lang));
+        }
+        item.Set("metrics", metrics);
+        cases.Add(item);
+    }
+    report.Set("cases", cases);
+    return report;
+}
+
+void ExportCI(JsonValue runs, string revision) {
+    var index = Aggregate(runs, revision);
+    var dir = "artifacts/commit/";
+    Directory.Create(dir);
+    var html = HtmlReport(index);
+    var md = MarkdownReport(index);
+    File.WriteAllTextAtomic(dir + "report.html", html);
+    File.WriteAllTextAtomic(dir + "report.md", md);
+    File.WriteAllTextAtomic(dir + "summary.json", JsonValue.StringifyPretty(index));
+    File.WriteAllTextAtomic(dir + "history.html", HistoryHtml(HistoryData(runs)));
+    var summary = Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY", "");
+    if (summary != "") File.AppendAllText(summary, md + "\n");
+    Console.WriteLine(dir + "report.html");
+}
+
+void CommitReport() {
+    var git = new Process("git").Arg("rev-parse").Arg("HEAD").Run();
+    git.EnsureSuccess();
+    var profile = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
+    var runs = JsonValue.OfArray();
+    for (int i = 0; i < 3; i++) {
+        var id = RunSmoke("", profile.Get("ci_z42").AsString(), i);
+        var run = VerifiedSummary(id);
+        if (i > 0) Comparable(runs.At(0), run);
+        runs.Add(run);
+    }
+    ExportCI(runs, git.Stdout.Trim());
+}
