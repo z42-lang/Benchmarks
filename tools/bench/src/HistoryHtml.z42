@@ -1,0 +1,149 @@
+namespace Bench;
+using Std.Json;
+using Std.Time;
+
+string MetricText(JsonValue value) {
+    return value.IsNull() ? "精度不足" : Escape(Display(value.AsDouble()));
+}
+
+// Use a common symmetric percentage axis for all charts in a language panel.
+double TrendRange(JsonValue rows, string lang) {
+    double range = 0.1;
+    for (int i = 0; i < rows.Length(); i++) {
+        var metrics = rows.At(i).Get(lang);
+        foreach (var key in ["cpu_ns_per_op", "wall_ns_per_op", "peak_mib"]) {
+            var values = metrics.Get(key).Get("values");
+            if (values.At(0).IsNull()) continue;
+            for (int j = 1; j < values.Length(); j++) {
+                if (values.At(j).IsNull()) continue;
+                double delta = values.At(j).AsDouble() / values.At(0).AsDouble() - 1.0;
+                if (delta > range) range = delta;
+                if (-delta > range) range = -delta;
+            }
+        }
+    }
+    return range;
+}
+
+string Sparkline(JsonValue values, double range) {
+    if (values.At(0).IsNull()) return "<div class='missing'>基线精度不足</div>";
+    var svg = "<svg viewBox='0 0 220 56' role='img' aria-label='相对第一次的变化'><path d='M5 28H215' stroke='#9baec1' stroke-dasharray='4 4'/>";
+    var dots = "";
+    var previous = "";
+    for (int i = 0; i < values.Length(); i++) {
+        var point = values.At(i);
+        if (point.IsNull()) {
+            previous = "";
+            continue;
+        }
+        double delta = point.AsDouble() / values.At(0).AsDouble() - 1.0;
+        var x = Math.Round(5.0 + 210.0 * i / (values.Length() - 1), 2).ToString();
+        var y = Math.Round(28.0 - 22.0 * delta / range, 2).ToString();
+        var xy = x + " " + y;
+        if (previous != "") svg += "<path d='M" + previous + " L" + xy + "' stroke='currentColor' stroke-width='2.5'/>";
+        dots += "<circle cx='" + x + "' cy='" + y + "' r='3.6' fill='currentColor'><title>第 "
+            + (i + 1).ToString() + " 次 · " + MetricText(point) + "</title></circle>";
+        previous = xy;
+    }
+    return svg + dots + "</svg>";
+}
+
+string TrendCell(JsonValue series, string title, double range) {
+    var values = series.Get("values");
+    var change = series.Get("percent");
+    var style = "neutral";
+    if (!change.IsNull() && change.AsDouble() > 0) style = "up";
+    if (!change.IsNull() && change.AsDouble() < 0) style = "down";
+    var html = "<div class='cell'><div class='label'>" + title + "</div><div class='numbers'><strong>"
+        + MetricText(values.At(values.Length() - 1)) + "</strong><b class='" + style + "'>"
+        + Escape(ChangeText(series)) + "</b></div>" + Sparkline(values, range)
+        + "<details><summary>基线 " + MetricText(values.At(0))
+        + (series.Get("median").IsNull() ? "" : " · 中位数 " + MetricText(series.Get("median"))) + "</summary><ol>";
+    for (int i = 0; i < values.Length(); i++) html += "<li>" + MetricText(values.At(i)) + "</li>";
+    return html + "</ol></details></div>";
+}
+
+string HistoryPanel(JsonValue data, string lang) {
+    var runs = data.Get("runs");
+    var rows = data.Get("comparisons");
+    double range = TrendRange(rows, lang);
+    var first = runs.At(0);
+    var last = runs.At(runs.Length() - 1);
+    var version = HistoryVersion(first, lang);
+    bool same = SamePackage(runs, lang);
+    var html = "<section class='" + lang + "'><div class='caption'><span>"
+        + (same ? "同版本复测 · " + Escape(version) : "版本对照 · " + Escape(version) + " → " + Escape(HistoryVersion(last, lang)))
+        + "</span><span>纵轴 ±" + Display(range * 100.0) + "% · 虚线为首次读数</span></div>";
+    for (int i = 0; i < rows.Length(); i++) {
+        var row = rows.At(i);
+        var metrics = row.Get(lang);
+        var name = row.Get("case").AsString();
+        html += "<article><header><h2>" + CaseTitle(name) + "</h2><code>" + Escape(name) + "</code></header>"
+            + TrendCell(metrics.Get("cpu_ns_per_op"), "CPU · ns/op", range)
+            + TrendCell(metrics.Get("wall_ns_per_op"), "墙钟 · ns/op", range)
+            + TrendCell(metrics.Get("peak_mib"), "峰值内存 · MiB", range) + "</article>";
+    }
+    html += "<details class='runs'><summary>查看运行顺序、版本与归档 ID</summary><ol>";
+    for (int i = 0; i < runs.Length(); i++) {
+        var run = runs.At(i);
+        html += "<li>" + Escape(HistoryVersion(run, lang)) + " · " + Escape(DateTime.FromUnixMs(run.Get("started_ms").AsLong()).ToIso8601())
+            + " · <code>" + Escape(run.Get("run").AsString()) + "</code></li>";
+    }
+    return html + "</ol></details></section>";
+}
+
+string HistoryHtml(JsonValue data) {
+    var runs = data.Get("runs");
+    var html = """
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>z42 Benchmarks · 历史趋势</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f8;color:#192a42;font:14px/1.5 Arial,'Noto Sans CJK SC',sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1152px;margin:auto;padding:28px}
+.top,.caption,.numbers,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.top,.caption,p,summary,footer,code,.label{color:#516580}
+.top strong{color:#125d55;font-size:16px}
+.top b{display:inline-block;background:#11695e;color:white;padding:3px 8px;border-radius:7px;margin-right:9px}
+h1{font-size:30px;margin:15px 0 0}
+p{margin:4px 0 18px}
+nav{justify-content:flex-start}
+input{position:absolute;width:1px;height:1px;opacity:0}
+label{cursor:pointer;padding:7px 20px;border-radius:8px;background:white;border:1px solid #d6dfeb;font-weight:600}
+#z:checked~nav [for=z],#c:checked~nav [for=c],#p:checked~nav [for=p]{background:#20344f;color:white;border-color:#20344f}
+#z:focus-visible~nav [for=z],#c:focus-visible~nav [for=c],#p:focus-visible~nav [for=p]{outline:3px solid #d89414}
+section{display:none}
+#z:checked~.z42,#c:checked~.csharp,#p:checked~.python{display:block}
+.caption{margin:16px 0 10px;font-size:13px;overflow-wrap:anywhere}
+article{display:grid;grid-template-columns:1fr repeat(3,1.25fr);background:white;border:1px solid #dce3ec;border-radius:14px;margin-bottom:12px;padding:16px 0}
+header,.cell{min-width:0;padding:0 22px}
+header{align-self:center}
+h2{margin:0 0 5px;font-size:18px}
+.cell{border-left:1px solid #e4ebf4}
+code,.label,summary,footer{font-size:12px;overflow-wrap:anywhere}
+.numbers strong{font-size:20px}
+.numbers b{font-size:13px}
+.up{color:#a53b1a}.down{color:#007565}.neutral{color:#516580}
+svg,.missing{display:block;width:100%;height:52px;color:#4763b7}
+.missing{line-height:52px}
+summary{cursor:pointer}
+.runs{padding:10px 0;overflow-wrap:anywhere}
+footer{line-height:1.8}
+@media(max-width:920px){article{grid-template-columns:repeat(3,1fr)}header{grid-column:1/-1;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}header,.cell{padding:0 14px}header+.cell{border:none}}
+@media(max-width:620px){main{padding:16px 12px}article{display:block}.cell{border:none;border-top:1px solid #e4ebf4;margin:8px 0;padding-top:10px}.top{font-size:12px}h1{font-size:25px}}
+</style></head><body><main><div class="top"><strong><b>z42</b>Benchmarks</strong>
+""";
+    html += "<span>Linux x64 · " + runs.Length().ToString() + " 次运行</span></div>";
+    html += """
+<h1>历史趋势</h1>
+<p>显示最新读数与相对首次的变化。正值表示消耗增加，负值表示消耗减少。单轮波动需复测，不能据此判定回归。</p>
+<input type="radio" id="z" name="lang" checked><input type="radio" id="c" name="lang"><input type="radio" id="p" name="lang">
+<nav><label for="z">z42</label><label for="c">C#</label><label for="p">Python</label></nav>
+""";
+    foreach (var lang in ["z42", "csharp", "python"]) html += HistoryPanel(data, lang);
+    return html + "<footer>" + Escape(runs.At(0).Get("cpu_model").AsString())
+        + " · 横轴按运行顺序等距排列。CPU 不满 10 刻度时不估算，缺失点不连线。各项可展开查看逐次读数。</footer></main></body></html>";
+}

@@ -1,0 +1,165 @@
+namespace Bench;
+using Std.IO;
+using Std.Json;
+using Std.Collections;
+using Std.Crypto;
+
+void SameField(JsonValue a, JsonValue b, string key, string context) {
+    Require(JsonValue.Stringify(a.Get(key)) == JsonValue.Stringify(b.Get(key)),
+        "incompatible " + context + ": " + key);
+}
+
+void Comparable(JsonValue first, JsonValue current) {
+    foreach (var key in ["runner", "platform", "cpu_model", "affinity", "kernel", "measurement", "ticks_per_second"]) {
+        SameField(first, current, key, current.Get("run").AsString());
+    }
+    var a = first.Get("cases");
+    var b = current.Get("cases");
+    Require(a.Length() == b.Length(), "different case sets");
+    for (int i = 0; i < a.Length(); i++) {
+        var name = a.At(i).Get("case").AsString();
+        foreach (var key in ["case", "version", "track", "unit", "input_sha256", "elements", "iterations", "warmup"]) {
+            SameField(a.At(i), b.At(i), key, name);
+        }
+    }
+}
+
+string HistoryVersion(JsonValue run, string lang) {
+    var label = run.Get("cases").At(0).Get("metrics").Get(lang).Get("version").AsString();
+    if (lang == "csharp") label += " / " + run.Get("dotnet_sdk").AsString();
+    return label;
+}
+
+string ChangeText(JsonValue series) {
+    var change = series.Get("percent");
+    if (change.IsNull()) return "精度不足";
+    double value = change.AsDouble();
+    if (value == 0.0) return "0%";
+    return (value > 0 ? "+" : "−") + Display(value > 0 ? value : -value) + "%";
+}
+
+// Read unrounded measurements. Null samples remain gaps, including at either endpoint.
+JsonValue Trend(JsonValue runs, int slot, string lang, string key, bool same) {
+    var values = JsonValue.OfArray();
+    for (int i = 0; i < runs.Length(); i++) {
+        var row = runs.At(i).Get("cases").At(slot).Get("metrics").Get(lang);
+        values.Add(row.Get(key));
+    }
+    var series = JsonValue.OfObject();
+    series.Set("values", values);
+    var first = values.At(0);
+    var last = values.At(values.Length() - 1);
+    var percent = JsonValue.OfNull();
+    if (!first.IsNull() && !last.IsNull() && first.AsDouble() > 0) {
+        percent = JsonValue.OfDouble((last.AsDouble() / first.AsDouble() - 1.0) * 100.0);
+    }
+    series.Set("percent", percent);
+    var median = JsonValue.OfNull();
+    if (same && values.Length() >= 3) median = CompleteMedian(values);
+    series.Set("median", median);
+    return series;
+}
+
+JsonValue HistoryData(JsonValue runs) {
+    var data = JsonValue.OfObject();
+    data.Set("format", JsonValue.OfLong(1));
+    data.Set("runs", runs);
+    var rows = JsonValue.OfArray();
+    var cases = runs.At(0).Get("cases");
+    for (int i = 0; i < cases.Length(); i++) {
+        var row = JsonValue.OfObject();
+        row.Set("case", cases.At(i).Get("case"));
+        foreach (var lang in ["z42", "csharp", "python"]) {
+            var metrics = JsonValue.OfObject();
+            bool same = SamePackage(runs, lang);
+            foreach (var key in ["cpu_ns_per_op", "wall_ns_per_op", "peak_mib"]) {
+                metrics.Set(key, Trend(runs, i, lang, key, same));
+            }
+            row.Set(lang, metrics);
+        }
+        rows.Add(row);
+    }
+    data.Set("comparisons", rows);
+    return data;
+}
+
+string HistoryMarkdown(JsonValue data) {
+    var runs = data.Get("runs");
+    var rows = data.Get("comparisons");
+    var text = "# 性能变化 · Linux x64\n\n最后一次相对第一次的变化。正值表示消耗增加。单轮差异仅供复测，不判定回归。\n\n"
+        + "| 用例 | 语言 | CPU ns/op | 墙钟 ns/op | 峰值 MiB |\n|---|---|---:|---:|---:|\n";
+    for (int i = 0; i < rows.Length(); i++) {
+        var row = rows.At(i);
+        foreach (var lang in ["z42", "csharp", "python"]) {
+            var values = row.Get(lang);
+            text += "| " + Escape(row.Get("case").AsString()) + " | " + lang;
+            foreach (var key in ["cpu_ns_per_op", "wall_ns_per_op", "peak_mib"]) {
+                text += " | " + ChangeText(values.Get(key));
+            }
+            text += " |\n";
+        }
+    }
+    text += "\n| 顺序 | 运行 ID | z42 | .NET | Python |\n|---|---|---|---|---|\n";
+    for (int i = 0; i < runs.Length(); i++) {
+        var run = runs.At(i);
+        text += "| " + (i + 1).ToString() + " | " + Escape(run.Get("run").AsString());
+        foreach (var lang in ["z42", "csharp", "python"]) text += " | " + Escape(HistoryVersion(run, lang));
+        text += " |\n";
+    }
+    return text;
+}
+
+void History(string[] args) {
+    var runs = JsonValue.OfArray();
+    var seen = new HashSet<string>();
+    var ids = JsonValue.OfArray();
+    for (int i = 1; i < args.Length; i++) {
+        var id = args[i];
+        Require(!seen.Contains(id), "duplicate run " + id);
+        seen.Add(id);
+        var current = VerifiedSummary(id);
+        Require(current.ContainsKey("runner"), "missing runner metadata in " + id + ", use report for older archives");
+        if (i > 1) {
+            Comparable(runs.At(0), current);
+            Require(current.Get("started_ms").AsLong() > runs.At(i - 2).Get("started_ms").AsLong(),
+                "specify runs in chronological order");
+        }
+        runs.Add(current);
+        ids.Add(JsonValue.OfString(id));
+    }
+    var dir = "artifacts/history-" + Sha256.HashStringHex(JsonValue.Stringify(ids)).Substring(0, 16) + "/";
+    var data = HistoryData(runs);
+    var text = HistoryMarkdown(data);
+    var html = HistoryHtml(data);
+    Directory.Create(dir);
+    File.WriteAllTextAtomic(dir + "history.json", JsonValue.StringifyPretty(data));
+    File.WriteAllTextAtomic(dir + "history.md", text);
+    File.WriteAllTextAtomic(dir + "history.html", html);
+    Console.WriteLine(text);
+    Console.WriteLine(dir + "history.html");
+}
+
+bool SamePackage(JsonValue runs, string lang) {
+    var first = runs.At(0);
+    var key = lang == "csharp" ? "dotnet" : lang;
+    for (int i = 1; i < runs.Length(); i++) {
+        var run = runs.At(i);
+        if (HistoryVersion(run, lang) != HistoryVersion(first, lang)) return false;
+        var packages = run.Get("packages");
+        var baseline = first.Get("packages");
+        if (packages.Get(key).AsString() != baseline.Get(key).AsString()) return false;
+        if (lang == "csharp" && packages.Get("dotnet_sdk").AsString() != baseline.Get("dotnet_sdk").AsString()) return false;
+    }
+    return true;
+}
+
+JsonValue CompleteMedian(JsonValue values) {
+    int n = values.Length();
+    var sorted = new double[n];
+    for (int i = 0; i < n; i++) {
+        if (values.At(i).IsNull()) return JsonValue.OfNull();
+        sorted[i] = values.At(i).AsDouble();
+    }
+    Array.Sort(sorted);
+    return JsonValue.OfDouble((sorted[(n - 1) / 2] + sorted[n / 2]) / 2.0);
+}

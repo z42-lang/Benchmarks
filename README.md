@@ -18,6 +18,20 @@ Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重�
 | `report.md` | 在 PR 中粘贴双基线对比表和原始读数 |
 | `summary.json` | CI 或后续趋势分析读取数值，CPU 精度不足时保留原始刻度和空值 |
 
+## 查看运行趋势
+
+按开始时间从早到晚传入至少两个运行目录名，第一项为基线。下例中的占位符替换为 `smoke` 输出的目录名，省略 `artifacts/` 和结尾斜线。
+
+```sh
+z42 run tools/bench -- history smoke-<首次UUID> smoke-<第二次UUID> smoke-<最近UUID>
+```
+
+打开命令输出的 `artifacts/history-<摘要>/history.html`。切换语言可查看每个用例的 CPU、墙钟耗时和峰值内存。展开基线可查看各次读数，页尾可核对时间、版本和运行 ID。同目录还有 `history.md` 与 `history.json`。
+
+![同一台 Linux x64 主机的五次同版本复测](docs/history-preview.png)
+
+上图使用相同版本的五次实测。二分查找的第三次 CPU 读数升至 61.99 ns/次，随后回落。仅比较首尾不能说明版本回归。比较新版时，保持用例、工作量和环境不变，只切换待评估的工具链，再分别采样。[可比条件和缺测处理](tools/bench/README.md#历史对比)适用于新增环境记录后的归档。
+
 ## 从这里开始
 
 - [端到端运行流程](docs/pipeline.md) 说明 z42 主控如何准备版本、构建打包、执行测试并上传结构化结果。

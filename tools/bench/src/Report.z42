@@ -40,6 +40,9 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
     item.Set("track", JsonValue.OfString(track));
     item.Set("unit", JsonValue.OfString(unit));
     item.Set("ops", JsonValue.OfLong(ops));
+    item.Set("elements", config.Get("elements"));
+    item.Set("iterations", config.Get("iterations"));
+    item.Set("warmup", config.Get("warmup"));
     item.Set("version", config.Get("version"));
     item.Set("input_sha256", config.Get("input_sha256"));
     var metrics = JsonValue.OfObject();
@@ -79,7 +82,7 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
     return item;
 }
 
-void SmokeReport(string run) {
+JsonValue VerifiedSummary(string run) {
     CheckRelativePath(run);
     Require(run.StartsWith("smoke-") && !run.Contains("/"), "expected smoke run ID");
     var dir = "artifacts/" + run + "/";
@@ -106,6 +109,22 @@ void SmokeReport(string run) {
     index.Set("platform", plan.Get("platform"));
     index.Set("ticks_per_second", plan.Get("ticks_per_second"));
     index.Set("cases", summary);
+    if (plan.ContainsKey("runner")) {
+        foreach (var key in ["runner", "cpu_model", "affinity", "kernel", "started_ms", "measurement", "dotnet_sdk"]) {
+            index.Set(key, plan.Get(key));
+        }
+        var packages = JsonValue.OfObject();
+        foreach (var key in ["z42", "dotnet", "dotnet_sdk", "python"]) {
+            packages.Set(key, JsonValue.OfString(Sha256.HashStringHex(plan.Get("paths").Get(key).AsString())));
+        }
+        index.Set("packages", packages);
+    }
+    return index;
+}
+
+void SmokeReport(string run) {
+    var index = VerifiedSummary(run);
+    var dir = "artifacts/" + run + "/";
     var html = HtmlReport(index);
     var text = MarkdownReport(index);
     File.WriteAllText(dir + "summary.json", JsonValue.StringifyPretty(index));

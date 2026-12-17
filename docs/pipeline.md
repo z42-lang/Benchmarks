@@ -2,7 +2,7 @@
 
 目标是让开发机、CI 和设备实验室共用一个 z42 入口。主控在开发机或 CI 上运行，设备只执行已打包的测试任务。上传失败时可直接使用本地结果。
 
-**当前实现**包括 `check`、`list`、`fetch <id>`、`probe [id]`、`smoke [case-id]` 和 `report <run-id>`。Linux x64 的 [四用例冒烟测试](../tools/bench/README.md) 已支持本地构建、验算、单轮采样、离线图表与报告重建。以下流水线、文件格式和其余命令是设计草案，尚未实现。
+**当前实现**包括 `check`、`list`、`fetch <id>`、`probe [id]`、`smoke [case-id]` 、`report <run-id>` 和 `history <baseline> <later> ...`。Linux x64 的 [四用例冒烟测试](../tools/bench/README.md) 已支持本地构建、验算、单轮采样、离线图表、报告重建与多次运行趋势比较。以下流水线、文件格式和其余命令是设计草案，尚未实现。
 
 ## 一次运行的流程
 
