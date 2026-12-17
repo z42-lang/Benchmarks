@@ -1,6 +1,7 @@
 namespace Candidate;
 using Std.IO;
 using Std.Json;
+using Std.Collections;
 using Std.Time;
 
 // Linux stat fields 14 and 15 start at index 11 after the command name.
@@ -17,25 +18,64 @@ long PeakBytes() {
     return -1;
 }
 
+int[] Integers(JsonValue data) {
+    var values = new int[data.Length()];
+    for (int i = 0; i < values.Length; i++) values[i] = (int)data.At(i).AsLong();
+    return values;
+}
+
 void Main() {
     var args = Environment.GetCommandLineArgs();
     var input = JsonValue.Parse(File.ReadAllText(args[0]));
-    int[] values = new int[input.Length()];
-    for (int i = 0; i < values.Length; i++) values[i] = (int)input.At(i).AsLong();
     int loops = Int32.Parse(args[1]);
     int warmup = Int32.Parse(args[2]);
+    string id = args[3];
+    bool search = id == "algorithm.binary_search";
+    var values = Integers(search ? input.Get("a") : input);
+    var queries = search ? Integers(input.Get("q")) : new int[0];
+    var output = new int[queries.Length];
+    var receivers = id == "language.virtual_call" ? Receivers(values) : new Stepper[0];
+    var items = new List<int>();
+    int size = search ? queries.Length : values.Length;
     long checksum = 0;
-    for (int i = 0; i < warmup; i++) checksum += IntSum(values);
-    long before = CpuTicks();
+    long before = 0;
     var watch = Stopwatch.StartNew();
-    for (int i = 0; i < loops; i++) checksum += IntSum(values);
+    for (int batch = 0; batch < 2; batch++) {
+        int count = batch == 0 ? warmup : loops;
+        if (batch == 1) {
+            before = CpuTicks();
+            watch.Restart();
+        }
+        if (id == "basic.int_sum") {
+            for (int i = 0; i < count; i++) checksum += IntSum(values);
+        } else if (id == "language.virtual_call") {
+            for (int i = 0; i < count; i++) checksum += VirtualCall(receivers);
+        } else if (search) {
+            for (int i = 0; i < count; i++) {
+                BinarySearch(values, queries, output);
+                if (size > 0) checksum += output[i % size];
+            }
+        } else if (id == "stdlib.list_append") {
+            for (int i = 0; i < count; i++) {
+                items = ListAppend(values);
+                if (size > 0) checksum += items[i % size];
+            }
+        } else Environment.Exit(2);
+    }
     long elapsed = watch.Elapsed().TotalNanoseconds();
     long cpu = CpuTicks() - before;
+    long peak = PeakBytes();
     var result = JsonValue.OfObject();
+    if (search || id == "stdlib.list_append") {
+        var answer = JsonValue.OfArray();
+        int length = search ? output.Length : items.Count;
+        for (int i = 0; i < length; i++) answer.Add(JsonValue.OfLong(search ? output[i] : items[i]));
+        result.Set("output", answer);
+    }
     result.Set("checksum", JsonValue.OfLong(checksum));
-    result.Set("ops", JsonValue.OfLong(values.Length * loops));
+    result.Set("ops", JsonValue.OfLong(size * loops));
     result.Set("wall_ns", JsonValue.OfLong(elapsed));
     result.Set("cpu_ticks", JsonValue.OfLong(cpu));
-    result.Set("peak_rss_bytes", JsonValue.OfLong(PeakBytes()));
+    result.Set("peak_rss_bytes", JsonValue.OfLong(peak));
     Console.WriteLine(JsonValue.Stringify(result));
 }

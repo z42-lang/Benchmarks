@@ -1,10 +1,12 @@
 {
-  "case": "basic.int_sum",
   "z42": "z42-0.9.0-nightly-20261216",
   "dotnet_sdk": "dotnet-sdk-11.0.101",
   "dotnet": "dotnet-runtime-11.0.1",
   "python": "cpython-3.14.11",
-  "elements": 8192,
-  "iterations": 32768,
-  "warmup": 32
+  "cases": [
+    {"case": "basic.int_sum", "elements": 8192, "iterations": 32768, "warmup": 32},
+    {"case": "language.virtual_call", "elements": 4096, "iterations": 6144, "warmup": 32},
+    {"case": "stdlib.list_append", "elements": 1024, "iterations": 16384, "warmup": 32},
+    {"case": "algorithm.binary_search", "elements": 256, "iterations": 16384, "warmup": 32}
+  ]
 }

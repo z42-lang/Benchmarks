@@ -1,0 +1,8 @@
+namespace Candidate;
+using Std.Collections;
+
+List<int> ListAppend(int[] values) {
+    var items = new List<int>();
+    for (int i = 0; i < values.Length; i++) items.Add(values[i]);
+    return items;
+}
