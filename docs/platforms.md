@@ -1,6 +1,6 @@
 # 多平台报告与发布
 
-一次站点发布只对应一个 Git 提交。首页列出本次收到且校验通过的目标。每张卡片打开本平台内的跨语言对比、轮次趋势和 JSON。跨平台只查阅数据，不合并样本或生成总排名。
+一次站点发布只对应一个 Git 提交。首页列出本次收到且校验通过的目标。每张卡片打开本平台内的跨语言对比、版本趋势、运行稳定性和 JSON。跨平台只查阅数据，不合并样本或生成总排名。
 
 ## 已实现的目录与数据契约
 
@@ -11,13 +11,15 @@
 | `index.html` | 平台选择页，所有链接相对当前站点 |
 | `platforms.json` | 格式版本、Git SHA、目标数组。每项含注册信息、相对目录、用例数和轮数 |
 | `platforms/<id>/report.html` | 当前平台的交互报告 |
-| `platforms/<id>/history.html` | 同一次提交内的各轮趋势 |
+| `platforms/<id>/history.html` | Z42 版本趋势 |
+| `platforms/<id>/history.json` | 按 SDK 摘要去重的 Z42 中位数 |
+| `platforms/<id>/stability.html` | 当前 SDK 的 Z42 各轮读数 |
 | `platforms/<id>/summary.json`、`report.md` | 平台汇总和文本报告 |
-| 根目录同名四个报告文件 | 兼容原 Linux x64 直链，内容与对应平台目录相同 |
+| 根目录同名六个报告文件 | 兼容原 Linux x64 直链，内容与对应平台目录相同 |
 
 在仓库根目录先用 `z42 run tools/bench -- ci` 生成 `artifacts/commit/`，再运行 `z42 run tools/bench --no-build -- site commit`。输出为 `artifacts/site-<完整 SHA>/`，为避免混入旧文件，输出目录必须不存在。离线查看时保留目录层次。
 
-`site` 接受一个或多个 artifacts 下的直接子目录名，按传入顺序展示。每个目录含上述四个文件，summary.json 的 target 对应注册 ID，platform 为被测端报告的系统与架构。只接受同一 HEAD、格式 2、完整轮换（含 JIT 四轮，否则三轮）且用例非空的报告。拒绝平台不符、未注册、重复或缺少默认 Linux x64 目标的输入。只复制四个指定文件。输入 HTML 必须由受信任的基准任务生成，目录校验不提供 HTML 安全过滤。
+`site` 接受一个或多个 artifacts 下的直接子目录名，按传入顺序展示。每个目录含上述六个文件，summary.json 的 target 对应注册 ID，platform 为被测端报告的系统与架构。只接受同一 HEAD、格式 2、完整轮换（含 JIT 四轮，否则三轮）且用例非空的报告。拒绝平台不符、未注册、重复或缺少默认 Linux x64 目标的输入。只复制六个指定文件。输入 HTML 必须由受信任的基准任务生成，目录校验不提供 HTML 安全过滤。
 
 ## 接入后续平台
 

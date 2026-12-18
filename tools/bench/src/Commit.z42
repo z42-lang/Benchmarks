@@ -32,6 +32,9 @@ JsonValue MedianMetric(JsonValue runs, int slot, string lang) {
 JsonValue Aggregate(JsonValue runs, string revision) {
     Require(runs.Length() == MetricKeys(runs.At(0).Get("cases").At(0).Get("metrics")).Length, "incomplete rotation");
     var report = JsonValue.OfObject();
+    foreach (var key in ["cpu_model", "started_ms"]) report.Set(key, runs.At(0).Get(key));
+    report.Set("z42_commit", JsonValue.OfString(Environment.GetEnvironmentVariable("Z42_COMMIT", "")));
+    report.Set("history_format", JsonValue.OfLong(1));
     report.Set("format", JsonValue.OfLong(2));
     report.Set("commit", JsonValue.OfString(revision));
     if (runs.At(0).ContainsKey("z42_sha256")) report.Set("z42_sha256", runs.At(0).Get("z42_sha256"));
@@ -67,7 +70,8 @@ void ExportCI(JsonValue runs, string revision) {
     File.WriteAllTextAtomic(dir + "report.html", html);
     File.WriteAllTextAtomic(dir + "report.md", md);
     File.WriteAllTextAtomic(dir + "summary.json", JsonValue.StringifyPretty(index));
-    File.WriteAllTextAtomic(dir + "history.html", HistoryHtml(HistoryData(runs)));
+    File.WriteAllTextAtomic(dir + "stability.html", RenderRuns(HistoryData(runs), true));
+    WriteNightlies(index, dir);
     var summary = Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY", "");
     if (summary != "") File.AppendAllText(summary, md + "\n");
     Console.WriteLine(dir + "report.html");

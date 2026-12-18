@@ -1,0 +1,107 @@
+namespace Bench;
+using Std.Json;
+using Std.Time;
+
+string[] HistoryModes(JsonValue metrics) {
+    if (metrics.ContainsKey("z42-jit")) return ["z42-interp", "z42-jit"];
+    return ["z42-interp"];
+}
+
+// A case may move within a profile. Never plot a changed workload as the same series.
+JsonValue FindReading(JsonValue entry, JsonValue current, string mode) {
+    var cases = entry.Get("cases");
+    for (int i = 0; i < cases.Length(); i++) {
+        var row = cases.At(i);
+        if (row.Get("case").AsString() != current.Get("case").AsString()) continue;
+        foreach (var key in ["version", "track", "unit", "input_sha256", "elements", "iterations", "warmup"]) {
+            if (JsonValue.Stringify(row.Get(key)) != JsonValue.Stringify(current.Get(key))) return JsonValue.OfNull();
+        }
+        if (row.Get("metrics").ContainsKey(mode)) return row.Get("metrics").Get(mode);
+    }
+    return JsonValue.OfNull();
+}
+
+string VersionDate(JsonValue entry) {
+    return DateTime.FromUnixMs(entry.Get("started_ms").AsLong()).ToIso8601().Substring(0, 10);
+}
+
+string VersionCell(JsonValue entries, JsonValue readings, string key, string label) {
+    double maximum = 0.0;
+    var values = JsonValue.OfArray();
+    for (int i = 0; i < readings.Length(); i++) {
+        var row = readings.At(i);
+        var value = row.IsNull() ? JsonValue.OfNull() : row.Get(key);
+        values.Add(value);
+        if (!value.IsNull() && value.AsDouble() > maximum) maximum = value.AsDouble();
+    }
+    int last = values.Length() - 1;
+    var html = "<div class='cell'><div class='label'>" + label + "</div><div class='numbers'><strong>"
+        + MetricText(values.At(last)) + "</strong></div><svg viewBox='0 0 220 56' role='img' aria-label='" + label + "'>";
+    var previous = "";
+    var list = "<details><summary>逐版读数</summary><ol>";
+    for (int i = 0; i <= last; i++) {
+        var point = entries.At(i);
+        var value = values.At(i);
+        var title = VersionDate(point) + " · " + Escape(point.Get("z42_sha256").AsString().Substring(0, 8))
+            + " · " + (value.IsNull() ? "缺测" : MetricText(value));
+        list += "<li>" + title + "</li>";
+        if (value.IsNull()) {
+            previous = "";
+            continue;
+        }
+        var x = last == 0 ? "110" : Math.Round(5.0 + 210.0 * i / last, 2).ToString();
+        var y = Math.Round(50.0 - 44.0 * value.AsDouble() / (maximum > 0 ? maximum : 1.0), 2).ToString();
+        var xy = x + " " + y;
+        var cpu = point.Get("cpu_model").AsString();
+        if (previous != "" && entries.At(i - 1).Get("cpu_model").AsString() == cpu) {
+            html += "<path d='M" + previous + " L" + xy + "' stroke='currentColor' stroke-width='2'/>";
+        }
+        html += "<path d='M" + x + " 52V" + y + "' stroke='#cbd7eb' stroke-width='3'/><circle cx='" + x
+            + "' cy='" + y + "' r='3.5' fill='currentColor'><title>" + title + " · " + Escape(cpu) + "</title></circle>";
+        previous = xy;
+    }
+    return html + "</svg>" + list + "</ol></details></div>";
+}
+
+string NightlyHtml(JsonValue archive) {
+    var entries = archive.Get("entries");
+    var latest = entries.At(entries.Length() - 1);
+    var cases = latest.Get("cases");
+    var modes = HistoryModes(cases.At(0).Get("metrics"));
+    var html = HistoryHead().Replace("历史趋势", "Z42 版本趋势")
+        + "<span><a href='report.html'>当前对比</a> · <a href='stability.html'>运行稳定性</a> · <a href='history.json'>历史 JSON</a></span></div>"
+        + "<h1>Z42 版本趋势</h1><p>" + Escape(archive.Get("target").AsString()) + " · " + entries.Length().ToString()
+        + " 个 SDK · 每点为一次完整轮换的中位数，数字为最新值。各图独立从零起算，越低越好。"
+        + "横轴从旧到新，CPU 型号变化或缺测处断线。不同主机的数据仅供参考。</p>";
+    var nav = "<nav>";
+    foreach (var mode in modes) {
+        html += "<input type=radio name=mode id=" + mode + (mode == modes[0] ? " checked>" : ">");
+        nav += "<label for=" + mode + ">" + Label(mode) + "</label>";
+    }
+    html += nav + "</nav>";
+    foreach (var mode in modes) {
+        html += "<section class='" + mode + "'><div class='caption'><span>" + VersionDate(entries.At(0))
+            + "</span><span>最新 · " + VersionDate(latest) + " · " + Escape(latest.Get("cpu_model").AsString()) + "</span></div>";
+        for (int i = 0; i < cases.Length(); i++) {
+            var row = cases.At(i);
+            var name = row.Get("case").AsString();
+            var readings = JsonValue.OfArray();
+            for (int j = 0; j < entries.Length(); j++) readings.Add(FindReading(entries.At(j), row, mode));
+            html += "<article><header><h2>" + CaseTitle(name) + "</h2><code>" + Escape(name) + "</code></header>"
+                + VersionCell(entries, readings, "cpu_ns_per_op", "CPU · ns/op")
+                + VersionCell(entries, readings, "wall_ns_per_op", "墙钟 · ns/op")
+                + VersionCell(entries, readings, "peak_mib", "峰值内存 · MiB") + "</article>";
+        }
+        html += "</section>";
+    }
+    html += "<h2>版本与测试主机</h2><ol class='runs' reversed>";
+    for (int i = entries.Length() - 1; i >= 0; i--) {
+        var entry = entries.At(i);
+        var sha = entry.Get("z42_commit").AsString();
+        html += "<li>" + VersionDate(entry) + " · " + Escape(entry.Get("cpu_model").AsString())
+            + " · SDK <code>" + Escape(entry.Get("z42_sha256").AsString().Substring(0, 12)) + "</code> · Z42 "
+            + (sha == "" ? "提交未知" : Escape(sha)) + " · benchmarks " + Escape(entry.Get("commit").AsString().Substring(0, 7))
+            + " · " + entry.Get("rounds").AsLong().ToString() + " 轮</li>";
+    }
+    return html + "</ol><footer>仅展示当前用例及相同工作量的历史读数。缺测包含输入变化、模式缺失或计时精度不足。</footer></main></body></html>";
+}

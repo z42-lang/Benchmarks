@@ -6,6 +6,7 @@ using Std.Json;
 void Check(bool gaps) {
     CheckVariants();
     CheckRelative();
+    CheckVersionHistory();
     var pages = new HashSet<string>();
     var linked = new HashSet<string>();
     var ids = new HashSet<string>();

@@ -5,16 +5,55 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
+
+# Serialize the entire restore → measure → publish cycle on main.
+concurrency:
+  group: benchmarks-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  benchmark:
+  nightly:
     # Same-repository PR commits already have a push check.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && (github.event_name != 'schedule' || (github.repository == 'z42-lang/benchmarks' && vars.BENCHMARK_PAGES != 'false'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      digest: ${{ steps.sdk.outputs.digest }}
+      revision: ${{ steps.sdk.outputs.revision }}
+      measure: ${{ steps.sdk.outputs.measure }}
+    steps:
+      - name: Resolve one nightly release snapshot
+        id: sdk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-all-errors --max-time 45 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/z42-lang/z42/releases/tags/nightly > release.json
+          digest=$(jq -er '.assets[] | select(.name == "z42-sdk-nightly-linux-x64.tar.gz") | .digest | capture("^sha256:(?<hash>[0-9a-f]{64})$").hash' release.json)
+          revision=$(jq -er '.body | capture("commit `(?<rev>[0-9a-f]{7,40})`").rev' release.json)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            last=$(curl -fsSL --retry 3 "https://z42-lang.github.io/benchmarks/summary.json?run=$GITHUB_RUN_ID" | jq -er '.z42_sha256')
+            if [[ "$last" == "$digest" ]]; then exit 0; fi
+          fi
+          echo "measure=true" >> "$GITHUB_OUTPUT"
+
+  benchmark:
+    needs: nightly
+    if: needs.nightly.outputs.measure == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      Z42_NIGHTLY_SHA256: ${{ needs.nightly.outputs.digest }}
+      Z42_COMMIT: ${{ needs.nightly.outputs.revision }}
     outputs:
       publish: ${{ steps.pages.outputs.publish }}
     steps:
@@ -27,9 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           asset=z42-sdk-nightly-linux-x64.tar.gz
-          digest=$(curl -fsSL --retry 3 https://api.github.com/repos/z42-lang/z42/releases/tags/nightly |
-            jq -er --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest | capture("^sha256:(?<hash>[0-9a-f]{64})$").hash')
-          echo "Z42_NIGHTLY_SHA256=$digest" >> "$GITHUB_ENV"
+          digest=$Z42_NIGHTLY_SHA256
           archive="artifacts/toolchains/$digest.tar.gz"
           mkdir -p artifacts/toolchains "$RUNNER_TEMP/z42"
           curl -fsSL --retry 3 --max-time 180 --proto '=https' -o "$archive" "https://github.com/z42-lang/z42/releases/download/nightly/$asset"
@@ -42,6 +79,22 @@ jobs:
           z42 run tools/bench -- check
           z42 run tools/bench --no-build -- prepare-ci
 
+      - name: Restore published Z42 medians
+        if: github.repository == 'z42-lang/benchmarks' && vars.BENCHMARK_PAGES != 'false'
+        run: |
+          set -euo pipefail
+          base=https://z42-lang.github.io/benchmarks
+          curl -fsSL --retry 3 "$base/summary.json?run=$GITHUB_RUN_ID" -o previous.json
+          # Only the last pre-migration deployment may use the checked-in seed.
+          if [[ $(jq -er .commit previous.json) == $(jq -er '.entries[-1].commit' src/assets/history/linux-x64.json) ]] && ! jq -e .history_format previous.json; then
+            exit 0
+          fi
+          curl -fsSL --retry 3 "$base/history.json?run=$GITHUB_RUN_ID" -o artifacts/previous-linux-x64.json
+          jq -e --slurpfile summary previous.json '
+            .entries[-1].commit == $summary[0].commit and
+            .entries[-1].z42_sha256 == $summary[0].z42_sha256
+          ' artifacts/previous-linux-x64.json
+
       - name: Rotate all execution modes and write the job summary
         run: z42 run tools/bench --no-build -- ci
 
@@ -53,6 +106,8 @@ jobs:
           path: |
             artifacts/commit/report.html
             artifacts/commit/history.html
+            artifacts/commit/history.json
+            artifacts/commit/stability.html
             artifacts/commit/report.md
             artifacts/commit/summary.json
           if-no-files-found: error
@@ -121,4 +176,4 @@ jobs:
           SITE: ${{ steps.deployment.outputs.page_url }}
         run: |
           echo "::notice title=Published benchmark::${SITE%/}/report.html"
-          echo "[Platforms](${SITE%/}/) · [Open report.html](${SITE%/}/report.html) · [Three rounds](${SITE%/}/history.html)" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Platforms](${SITE%/}/) · [Open report.html](${SITE%/}/report.html) · [Z42 versions](${SITE%/}/history.html) · [Stability](${SITE%/}/stability.html)" >> "$GITHUB_STEP_SUMMARY"
