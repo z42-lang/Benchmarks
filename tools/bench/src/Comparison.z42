@@ -34,8 +34,30 @@ void CheckRelative() {
     Require(Relative(JsonValue.OfDouble(0.004), two, false) == "<0.01", "small measurement");
 }
 
-string MarkdownOverview(JsonValue cases) {
-    var text = "# Linux x64 冒烟测试\n\n每列以对应的对照语言为 1。小于 1 表示消耗更少。基准为零时，其他配置显示原值（CPU 为 ns/op，峰值内存为 MiB）。\n\n"
+// Use the measured package IDs, including when rebuilding an older report.
+string Z42Build(JsonValue index) {
+    var metrics = index.Get("cases").At(0).Get("metrics");
+    var version = metrics.Get(metrics.ContainsKey("z42") ? "z42" : "z42-interp").Get("version").AsString();
+    if (index.ContainsKey("z42_commit") && index.Get("z42_commit").AsString() != "") {
+        var sha = index.Get("z42_commit").AsString();
+        return version + " · " + (sha.Length > 7 ? sha.Substring(0, 7) : sha);
+    }
+    if (index.ContainsKey("z42_sha256")) return version + " · SDK " + index.Get("z42_sha256").AsString().Substring(0, 8);
+    return version;
+}
+
+string ReportVersions(JsonValue index) {
+    var metrics = index.Get("cases").At(0).Get("metrics");
+    var runtime = metrics.Get("csharp").Get("version").AsString().Replace("dotnet-runtime-", ".NET ");
+    var python = metrics.Get("python").Get("version").AsString().Replace("cpython-", "CPython ");
+    if (index.ContainsKey("dotnet_sdk")) runtime += " / " + index.Get("dotnet_sdk").AsString().Replace("dotnet-sdk-", "SDK ");
+    return Z42Build(index) + "　 C# · " + runtime + "　 " + python;
+}
+
+string MarkdownOverview(JsonValue index) {
+    var cases = index.Get("cases");
+    var text = "# Linux x64 冒烟测试\n\n**运行版本**　" + Escape(ReportVersions(index))
+        + "\n\n每列以对应的对照语言为 1。小于 1 表示消耗更少。基准为零时，其他配置显示原值（CPU 为 ns/op，峰值内存为 MiB）。\n\n"
         + "| 用例 | 配置 | CPU / C# | 峰值内存 / C# | CPU / Python | 峰值内存 / Python |\n|---|---|---:|---:|---:|---:|\n";
     for (int i = 0; i < cases.Length(); i++) {
         var item = cases.At(i);
@@ -109,7 +131,7 @@ string CaseCard(JsonValue item, string rounds) {
 string MarkdownReport(JsonValue index) {
     var cases = index.Get("cases");
     bool aggregate = index.ContainsKey("commit");
-    var text = MarkdownOverview(cases)
+    var text = MarkdownOverview(index)
         + (aggregate ? "提交 `" + index.Get("commit").AsString() + "` 的" + index.Get("rounds").AsLong().ToString() + "轮中位数。比值为两种语言各自中位数之比。任一轮 CPU 精度不足时不换算。共享主机数据仅供复测。\n\n" : "单次采样仅验证流程，不用于排名。") + "CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
         + " 个刻度，低于 10 个刻度时不换算耗时。峰值取独立内存轮的 VmHWM。\n\n";
     for (int i = 0; i < cases.Length(); i++) {

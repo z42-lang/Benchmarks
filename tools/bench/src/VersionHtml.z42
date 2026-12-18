@@ -42,7 +42,7 @@ string VersionCell(JsonValue entries, JsonValue readings, string key, string lab
     for (int i = 0; i <= last; i++) {
         var point = entries.At(i);
         var value = values.At(i);
-        var title = VersionDate(point) + " · " + Escape(point.Get("z42_sha256").AsString().Substring(0, 8))
+        var title = VersionDate(point) + " · " + Escape(Z42Build(point))
             + " · " + (value.IsNull() ? "缺测" : MetricText(value));
         list += "<li>" + title + "</li>";
         if (value.IsNull()) {
@@ -81,7 +81,7 @@ string NightlyHtml(JsonValue archive) {
     html += nav + "</nav>";
     foreach (var mode in modes) {
         html += "<section class='" + mode + "'><div class='caption'><span>" + VersionDate(entries.At(0))
-            + "</span><span>最新 · " + VersionDate(latest) + " · " + Escape(latest.Get("cpu_model").AsString()) + "</span></div>";
+            + "</span><span>最新 · " + VersionDate(latest) + " · " + Escape(Z42Build(latest)) + " · " + Escape(latest.Get("cpu_model").AsString()) + "</span></div>";
         for (int i = 0; i < cases.Length(); i++) {
             var row = cases.At(i);
             var name = row.Get("case").AsString();
@@ -97,8 +97,9 @@ string NightlyHtml(JsonValue archive) {
     html += "<h2>版本与测试主机</h2><ol class='runs' reversed>";
     for (int i = entries.Length() - 1; i >= 0; i--) {
         var entry = entries.At(i);
+        var version = entry.Get("cases").At(0).Get("metrics").Get("z42-interp").Get("version").AsString();
         var sha = entry.Get("z42_commit").AsString();
-        html += "<li>" + VersionDate(entry) + " · " + Escape(entry.Get("cpu_model").AsString())
+        html += "<li>" + VersionDate(entry) + " · " + Escape(version) + " · " + Escape(entry.Get("cpu_model").AsString())
             + " · SDK <code>" + Escape(entry.Get("z42_sha256").AsString().Substring(0, 12)) + "</code> · Z42 "
             + (sha == "" ? "提交未知" : Escape(sha)) + " · benchmarks " + Escape(entry.Get("commit").AsString().Substring(0, 7))
             + " · " + entry.Get("rounds").AsLong().ToString() + " 轮</li>";

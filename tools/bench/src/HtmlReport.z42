@@ -21,6 +21,7 @@ header{justify-content:space-between}
 .meta,footer,code,summary{color:#53647c}
 h1{font-size:30px;margin:12px 0 2px;letter-spacing:-.6px}
 p{margin:4px 0;color:#465871}
+.versions{margin:12px 0;font-size:13px;line-height:1.8;overflow-wrap:anywhere;color:#125d55}
 nav{gap:8px;flex-wrap:wrap;margin:20px 0 14px}
 nav span{font-size:13px;margin-right:4px}
 .group{display:flex;align-items:center;gap:3px}
@@ -77,14 +78,10 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
             "<h1>跨语言性能对比</h1><p>提交 <code>" + Escape(index.Get("commit").AsString())
             + "</code> · <a href='history.html'>Z42 版本趋势</a> · <a href='stability.html'>运行稳定性</a></p>");
     }
+    html = html.Replace("</h1>", "</h1><p class='versions'><b>运行版本</b>　" + Escape(ReportVersions(index)) + "</p>");
     var cases = index.Get("cases");
     for (int i = 0; i < cases.Length(); i++) html += CaseCard(cases.At(i), aggregate ? index.Get("rounds").AsLong().ToString() : "");
-    var metrics = cases.At(0).Get("metrics");
-    html += "</div><footer>运行版本";
-    foreach (var lang in MetricKeys(metrics)) {
-        html += "　" + Label(lang) + " " + Escape(metrics.Get(lang).Get("version").AsString());
-    }
-    return html + "<br>时间按逻辑操作归一化。CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
+    return html + "</div><footer>时间按逻辑操作归一化。CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
         + " 刻度，任一轮低于 10 刻度时不换算。峰值为独立内存轮的进程 VmHWM，含运行时和输入。仅供复测，不用于排名。"
         + (aggregate ? "" : "<br>运行 ID　" + Escape(index.Get("run").AsString())) + "</footer></main></body></html>";
 }
