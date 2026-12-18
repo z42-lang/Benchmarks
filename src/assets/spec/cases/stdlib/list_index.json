@@ -1,0 +1,13 @@
+{
+  "id": "stdlib.list_index", "version": 1, "track": "library",
+  "references": ["stdlib/core.List.md"],
+  "unit": "element",
+  "setup": "准备 int32 序列，任意前缀和均在 int32 范围内。计时前逐项追加到标准库动态列表。",
+  "kernel": "每次遍历读取一次长度，从索引 0 到列表长度减一，逐项通过标准库列表索引器读取并累加。返回总和。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"dataset": "integers/v1/mixed.json", "expected": 7},
+    {"input": [-5, -1, 0], "expected": -6},
+    {"input": [2147483647, -2147483648], "expected": -1}
+  ]
+}

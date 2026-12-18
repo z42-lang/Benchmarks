@@ -50,7 +50,7 @@ jobs:
     needs: nightly
     if: needs.nightly.outputs.measure == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       Z42_NIGHTLY_SHA256: ${{ needs.nightly.outputs.digest }}
       Z42_COMMIT: ${{ needs.nightly.outputs.revision }}

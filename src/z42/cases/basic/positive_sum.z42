@@ -1,0 +1,30 @@
+namespace Candidate;
+using Std.Json;
+
+int PositiveSum(int[] values) {
+    int total = 0;
+    for (int i = 0; i < values.Length; i++) {
+        int x = values[i];
+        if (x > 0) total += x;
+    }
+    return total;
+}
+
+public class PositiveSumCase : Workload {
+    private int[] values;
+
+    public PositiveSumCase(JsonValue input) {
+        values = Integers(input);
+    }
+
+    public override int Size() { return values.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            checksum += PositiveSum(data);
+        }
+        return checksum;
+    }
+}

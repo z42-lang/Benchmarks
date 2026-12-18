@@ -1,0 +1,33 @@
+namespace Candidate;
+using Std.Json;
+using Std.Collections;
+
+int ListIndex(List<int> values) {
+    int total = 0;
+    int length = values.Count;
+    for (int i = 0; i < length; i++) {
+        total += values[i];
+    }
+    return total;
+}
+
+public class ListIndexCase : Workload {
+    private List<int> values;
+
+    public ListIndexCase(JsonValue input) {
+        var raw = Integers(input);
+        values = new List<int>();
+        for (int i = 0; i < raw.Length; i++) values.Add(raw[i]);
+    }
+
+    public override int Size() { return values.Count; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            checksum += ListIndex(data);
+        }
+        return checksum;
+    }
+}

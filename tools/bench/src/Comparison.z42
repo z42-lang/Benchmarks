@@ -78,6 +78,12 @@ string CaseTitle(string name) {
     if (name == "language.virtual_call") return "虚方法调用";
     if (name == "stdlib.list_append") return "列表追加";
     if (name == "algorithm.binary_search") return "二分查找";
+    if (name == "basic.positive_sum") return "正数分支求和";
+    if (name == "basic.field_sum") return "对象字段求和";
+    if (name == "basic.prefix_sum") return "前缀和写入";
+    if (name == "language.direct_call") return "普通函数调用";
+    if (name == "stdlib.list_index") return "列表索引求和";
+    if (name == "algorithm.insertion_sort") return "插入排序";
     return Escape(name);
 }
 
