@@ -1,0 +1,13 @@
+{
+  "id": "language.direct_call", "version": 1, "track": "matched",
+  "references": ["language/functions.md", "language/arrays.md"],
+  "unit": "call",
+  "setup": "与虚调用共享 0/1 标签，计时前分别转换为 +1/-1 的增量数组。所有前缀和均在 int32 范围内。",
+  "kernel": "从 x=0 开始，按索引调用普通函数 AddDelta(x, delta) 返回 x + delta，逐次更新 x。允许编译器自动内联。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"input": [1, 1, 0], "expected": -1},
+    {"input": [0, 1, 0], "expected": 1},
+    {"input": [0, 1], "expected": 0}
+  ]
+}

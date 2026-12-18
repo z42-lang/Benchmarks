@@ -1,0 +1,13 @@
+{
+  "id": "basic.prefix_sum", "version": 1, "track": "matched",
+  "references": ["language/arrays.md", "language/operators.md"],
+  "unit": "element",
+  "setup": "准备 int32 序列，任意前缀和均在 int32 范围内。计时前分配等长可复用输出数组。",
+  "kernel": "从零开始按索引累加，每步将当前和写入对应输出位置。返回完整的包含当前项的前缀和。",
+  "vectors": [
+    {"input": [], "expected": []},
+    {"dataset": "integers/v1/mixed.json", "expected": [4, 4, 8, 7]},
+    {"input": [-5, -1, 0], "expected": [-5, -6, -6]},
+    {"input": [2147483647, -2147483648], "expected": [2147483647, -1]}
+  ]
+}

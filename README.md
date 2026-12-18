@@ -2,7 +2,7 @@
 
 在相同工作量下，分别回答两个问题：z42 相对 C# 和 Python 消耗多少 CPU 时间？需要多少内存？首期目标为桌面端 z42 SDK、.NET 11（C#）与 CPython，后续扩展到移动端、嵌入式 Linux、RTOS 和裸机。
 
-Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重建。默认分别测量 z42 解释执行、z42 JIT、C# 和 Python，提交检查使用四轮中位数，正式统计检验和排名仍在规划中。
+Linux x64 已支持三种语言、十个用例的冒烟测试和离线报告重建。默认分别测量 z42 解释执行、z42 JIT、C# 和 Python，提交检查使用四轮中位数，正式统计检验和排名仍在规划中。
 
 ## 按提交查看结果
 
@@ -14,7 +14,7 @@ Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重�
 
 [打开 Benchmarks 工作流](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml) · [查看 main 提交记录](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml?query=branch%3Amain)
 
-1. 在提交或 PR 的 Checks 里打开 **Benchmarks → benchmark**，进入该次运行的 **Summary**，直接查看四项对比表。报告顶部列出 Z42 构建、C# 使用的 .NET 运行时与 SDK、CPython 版本，以及 benchmarks 提交号。
+1. 在提交或 PR 的 Checks 里打开 **Benchmarks → benchmark**，进入该次运行的 **Summary**，直接查看全部用例的对比表。报告顶部列出 Z42 构建、C# 使用的 .NET 运行时与 SDK、CPython 版本，以及 benchmarks 提交号。
 2. 在 **Artifacts** 下载对应的 `benchmarks-<SHA>`，解压后打开 `report.html`，点击“Z42 版本趋势”或“运行稳定性”。下载需要登录 GitHub，报告包保留 30 天。
 3. 在本地复现，可用 [z42 最新 nightly Linux x64](https://github.com/z42-lang/z42/releases/tag/nightly) 执行以下命令。输出位于 `artifacts/commit/`。
 
@@ -91,6 +91,12 @@ z42 run tools/bench -- smoke
 | `language.virtual_call` | 两个子类实例的虚方法分派 | 调用 |
 | `stdlib.list_append` | 从空列表逐项追加，包含扩容 | 追加 |
 | `algorithm.binary_search` | 手写二分查找第一个不小于目标的位置 | 查询 |
+| `basic.positive_sum` | 正数分支求和 | 元素 |
+| `basic.field_sum` | 对象字段求和 | 元素 |
+| `basic.prefix_sum` | 前缀和写入 | 元素 |
+| `language.direct_call` | 普通函数调用 | 调用 |
+| `stdlib.list_index` | 列表索引求和 | 元素 |
+| `algorithm.insertion_sort` | 插入排序 | 元素 |
 
 每次 `prepare-ci` 或 `fetch z42-nightly` 解析最新发布并校验摘要。后续 `smoke` 和 `ci` 复用本次准备的版本，详见[工具链说明](docs/toolchains.md)。
 

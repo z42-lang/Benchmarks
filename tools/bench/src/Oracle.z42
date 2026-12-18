@@ -9,7 +9,31 @@ void CheckInts(JsonValue values, string id) {
     }
 }
 
-// Independent answers for small correctness vectors only.
+bool UsesTags(string id) {
+    return id == "language.virtual_call" || id == "language.direct_call";
+}
+
+bool SumsValues(string id) {
+    return id == "basic.int_sum" || id == "basic.field_sum" || id == "stdlib.list_index";
+}
+
+// Selection sort checks the insertion kernel without reusing its shift logic.
+JsonValue SortedAnswer(JsonValue data) {
+    var values = new long[data.Length()];
+    for (int i = 0; i < values.Length; i++) values[i] = data.At(i).AsLong();
+    var sorted = JsonValue.OfArray();
+    for (int i = 0; i < values.Length; i++) {
+        int least = i;
+        for (int j = i + 1; j < values.Length; j++) {
+            if (values[j] < values[least]) least = j;
+        }
+        sorted.Add(JsonValue.OfLong(values[least]));
+        values[least] = values[i];
+    }
+    return sorted;
+}
+
+// Validate both correctness vectors and the measured input outside the clock.
 JsonValue Oracle(string id, JsonValue data) {
     if (id == "algorithm.binary_search") {
         var a = data.Get("a");
@@ -31,17 +55,23 @@ JsonValue Oracle(string id, JsonValue data) {
     }
     CheckInts(data, id);
     if (id == "stdlib.list_append") return data;
-    Require(id == "basic.int_sum" || id == "language.virtual_call", id + " missing oracle");
+    if (id == "algorithm.insertion_sort") return SortedAnswer(data);
+    bool tags = UsesTags(id);
+    bool prefix = id == "basic.prefix_sum";
+    bool positive = id == "basic.positive_sum";
+    Require(SumsValues(id) || tags || prefix || positive, id + " missing oracle");
+    var sums = JsonValue.OfArray();
     long total = 0;
     for (int i = 0; i < data.Length(); i++) {
         long n = data.At(i).AsLong();
-        if (id == "language.virtual_call") {
+        if (tags) {
             Require(n == 0 || n == 1, id + " invalid tag");
             total += 1 - 2 * n;
-        } else {
+        } else if (!positive || n > 0) {
             total += n;
-            Require(total >= -2147483648 && total <= 2147483647, id + " int32 prefix overflow");
         }
+        Require(total >= -2147483648 && total <= 2147483647, id + " int32 prefix overflow");
+        if (prefix) sums.Add(JsonValue.OfLong(total));
     }
-    return JsonValue.OfLong(total);
+    return prefix ? sums : JsonValue.OfLong(total);
 }

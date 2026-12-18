@@ -1,0 +1,32 @@
+namespace Candidate;
+using Std.Json;
+
+int AddDelta(int x, int delta) { return x + delta; }
+
+int DirectCall(int[] values) {
+    int total = 0;
+    for (int i = 0; i < values.Length; i++) {
+        total = AddDelta(total, values[i]);
+    }
+    return total;
+}
+
+public class DirectCallCase : Workload {
+    private int[] values;
+
+    public DirectCallCase(JsonValue input) {
+        values = Integers(input);
+        for (int i = 0; i < values.Length; i++) values[i] = values[i] == 0 ? 1 : -1;
+    }
+
+    public override int Size() { return values.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            checksum += DirectCall(data);
+        }
+        return checksum;
+    }
+}

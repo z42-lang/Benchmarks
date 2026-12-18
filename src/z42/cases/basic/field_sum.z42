@@ -1,0 +1,36 @@
+namespace Candidate;
+using Std.Json;
+
+public class NumberBox {
+    public int Value;
+    public NumberBox(int value) { Value = value; }
+}
+
+int FieldSum(NumberBox[] values) {
+    int total = 0;
+    for (int i = 0; i < values.Length; i++) {
+        total += values[i].Value;
+    }
+    return total;
+}
+
+public class FieldSumCase : Workload {
+    private NumberBox[] values;
+
+    public FieldSumCase(JsonValue input) {
+        var raw = Integers(input);
+        values = new NumberBox[raw.Length];
+        for (int i = 0; i < raw.Length; i++) values[i] = new NumberBox(raw[i]);
+    }
+
+    public override int Size() { return values.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            checksum += FieldSum(data);
+        }
+        return checksum;
+    }
+}

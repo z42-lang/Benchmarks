@@ -119,10 +119,12 @@ JsonValue Workload(string name, int size) {
         input.Set("q", data);
         return input;
     }
-    Require(name == "basic.int_sum" || name == "stdlib.list_append" || name == "language.virtual_call", name);
+    bool tags = UsesTags(name);
+    Require(SumsValues(name) || tags || name == "stdlib.list_append" || name == "basic.positive_sum"
+        || name == "basic.prefix_sum" || name == "algorithm.insertion_sort", name);
     for (int i = 0; i < size; i++) {
         int value = (i * 73 + 19) % 251 - 125;
-        if (name == "language.virtual_call") value = value < 0 ? 1 : 0;
+        if (tags) value = value < 0 ? 1 : 0;
         data.Add(JsonValue.OfLong(value));
     }
     return data;
