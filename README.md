@@ -8,10 +8,14 @@ Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重�
 
 [平台首页](https://z42-lang.github.io/benchmarks/) · [多平台设计与接入](docs/platforms.md)
 
+[当前对比](https://z42-lang.github.io/benchmarks/report.html) · [Z42 版本趋势](https://z42-lang.github.io/benchmarks/history.html) · [运行稳定性](https://z42-lang.github.io/benchmarks/stability.html)
+
+版本趋势每个 SDK 保留一组中位数，只展示解释执行和可用的 JIT。按测试时间排列，每个点可查看日期、摘要与 CPU。不同机型之间断线，不能据此判断优化收益。运行稳定性单独展示当前 SDK 的各轮波动。
+
 [打开 Benchmarks 工作流](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml) · [查看 main 提交记录](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml?query=branch%3Amain)
 
 1. 在提交或 PR 的 Checks 里打开 **Benchmarks → benchmark**，进入该次运行的 **Summary**，直接查看四项对比表。报告中标注了实际测试的 Git SHA。
-2. 在 **Artifacts** 下载对应的 `benchmarks-<SHA>`，解压后打开 `report.html`，点击“查看各轮趋势”进入 `history.html`。下载需要登录 GitHub，报告包保留 30 天。
+2. 在 **Artifacts** 下载对应的 `benchmarks-<SHA>`，解压后打开 `report.html`，点击“Z42 版本趋势”或“运行稳定性”。下载需要登录 GitHub，报告包保留 30 天。
 3. 在本地复现，可用 [z42 最新 nightly Linux x64](https://github.com/z42-lang/z42/releases/tag/nightly) 执行以下命令。输出位于 `artifacts/commit/`。
 
 ```sh
@@ -35,7 +39,7 @@ z42 run tools/bench -- ci
 | `report.md` | 在 PR 中粘贴双基线对比表和原始读数 |
 | `summary.json` | CI 或后续趋势分析读取数值，CPU 精度不足时保留原始刻度和空值 |
 
-## 查看运行趋势
+## 本地同机复测
 
 按开始时间从早到晚传入至少两个运行目录名，第一项为基线。下例中的占位符替换为 `smoke` 输出的目录名，省略 `artifacts/` 和结尾斜线。
 

@@ -36,7 +36,8 @@ h2{margin:0}a{display:inline-block;margin:4px 16px 4px 0;text-underline-offset:4
             + " · " + entry.Get("cases").AsLong().ToString() + " 个用例 · "
             + entry.Get("rounds").AsLong().ToString() + " 轮</p>"
             + "<a href='" + dir + "report.html'>查看对比报告 →</a>"
-            + "<a href='" + dir + "history.html'>轮次趋势</a>"
+            + "<a href='" + dir + "history.html'>Z42 版本趋势</a>"
+            + "<a href='" + dir + "stability.html'>运行稳定性</a>"
             + "<a href='" + dir + "summary.json'>JSON 数据</a></article>";
     }
     return html + "<a href='platforms.json'>平台索引 JSON</a></main></body></html>";
@@ -84,9 +85,15 @@ void BuildSite(string[] args) {
         entry.Set("rounds", data.Get("rounds"));
         entry.Set("cases", JsonValue.OfLong(data.Get("cases").Length()));
         targets.Add(entry);
+        var archive = JsonValue.Parse(File.ReadAllText(src + "history.json"));
+        Require(archive.Get("target").AsString() == id && archive.Get("format").AsLong() == 1, "wrong history target or format");
+        var entries = archive.Get("entries");
+        Require(entries.IsArray() && entries.Length() > 0, "empty version history");
+        var latest = entries.At(entries.Length() - 1);
+        foreach (var key in ["commit", "z42_sha256", "started_ms"]) SameField(latest, data, key, id);
         var html = File.ReadAllText(src + "report.html");
-        Require(html.Contains(revision) && html.Contains("history.html"), "invalid report " + id);
-        foreach (var name in ["report.html", "history.html", "report.md"]) {
+        Require(html.Contains(revision) && html.Contains("history.html") && html.Contains("stability.html"), "invalid report " + id);
+        foreach (var name in ["report.html", "history.html", "history.json", "stability.html", "report.md"]) {
             Require(File.ReadAllText(src + name).Trim() != "", "empty " + name);
         }
     }
@@ -96,7 +103,7 @@ void BuildSite(string[] args) {
         var target = targets.At(i);
         var dest = root + target.Get("path").AsString();
         Directory.Create(dest);
-        foreach (var name in ["report.html", "history.html", "summary.json", "report.md"]) {
+        foreach (var name in ["report.html", "history.html", "history.json", "stability.html", "summary.json", "report.md"]) {
             var text = File.ReadAllText("artifacts/" + args[i + 1] + "/" + name);
             File.WriteAllTextAtomic(dest + name, text);
             if (target.Get("id").AsString() == "linux-x64") File.WriteAllTextAtomic(root + name, text);

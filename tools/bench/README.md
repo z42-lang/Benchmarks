@@ -95,10 +95,18 @@
 
 每种配置在每个位置执行一次，有 JIT 时轮换四轮，无 JIT 时轮换三轮。所有归档必须通过完整性检查，环境、工作量和语言包必须一致。各指标独立取中位数（偶数轮取中间两项的均值，保留半刻度），倍数是各语言中位数之比。任一轮 CPU 少于 10 刻度，就不显示该语言对应的 CPU 时间及相关比值。轮换报告只适合发现值得复测的变化，不作自动回归判定。
 
-工作流上传 report.html、history.html、report.md 和 summary.json，不上传工具链、原始输入或完整日志。HTML 之间使用相对链接，请放在同一目录。运行 ci 前请确认工作区与要测量的提交一致，本地有未提交修改时 Git SHA 无法完整描述源码。
+工作流上传 report.html、history.html、history.json、stability.html、report.md 和 summary.json，不上传工具链、原始输入或完整日志。HTML 之间使用相对链接，请放在同一目录。运行 ci 前请确认工作区与要测量的提交一致，本地有未提交修改时 Git SHA 无法完整描述源码。
 
 **首次启用**请在 [Settings → Pages](https://github.com/z42-lang/benchmarks/settings/pages) 将 Source 设为 GitHub Actions。无需创建仓库变量。若此时 main 已完成测试，在 [Benchmarks](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml) 选择 Run workflow → main 即可补发。
 
 main 每次推送或手动运行成功后自动发布 [最新报告](https://z42-lang.github.io/benchmarks/report.html)。工作流先核对报告中的提交和轮数，部署前再确认提交仍为 main 最新版本。只有发布任务获得 Pages 写权限。PR 和其他分支只验证页面并提供下载。历史提交仍通过对应的 Actions 运行查看。
 
 未开启 Pages 时，main 检查提示设置入口并保留下载包。需要暂停发布可将仓库 Actions 变量 `BENCHMARK_PAGES` 设为 `false`，现有页面会保留。删除变量后恢复自动发布。
+
+### Z42 版本历史
+
+- 每 6 小时检查一次滚动 nightly，SDK 摘要变化才触发定时测试。两次检查之间被覆盖的构建不会补测。推送和手动运行照常测试。
+- 主分支发布前读取 Pages 的 `summary.json` 和 `history.json`，校验最后一次记录的提交及 SDK 摘要。读取或校验失败会停止发布。首次迁移使用下方两次已发布的测量。主分支从读取到部署串行执行，只有最新提交可发布。
+- 每个平台独立归档。相同 SDK SHA-256 重新测量后替换旧记录，新 SDK 追加。每条只保留 Z42 解释执行和可用 JIT 的 CPU、墙钟时间、峰值内存中位数，以及版本、主机、工作量与提交信息。跨 CPU 型号断线。输入摘要、用例版本或工作量变化显示缺测。相同型号也不能保证同机，重要回归需固定机器复测。
+- [首次归档](../../src/assets/history/linux-x64.json) 取自 [a5b1765](https://github.com/z42-lang/benchmarks/actions/runs/50034427561) 与 [0af972b](https://github.com/z42-lang/benchmarks/actions/runs/50200556123) 的 summary.json 和原轮次页。前者缺少 Z42 提交记录，后者通过 SDK SHA-256 对应到 88f5baa。
+- 本地默认从首次归档生成。将已发布的 history.json 放到 `artifacts/previous-linux-x64.json` 后运行 `ci` 可使用完整历史。手动指定原始运行 ID 的 `history` 命令仍用于本地同机诊断，数据不进入 Pages。

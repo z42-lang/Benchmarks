@@ -92,8 +92,7 @@ string HistoryPanel(JsonValue data, string lang) {
     return html + "</ol></details></section>";
 }
 
-string HistoryHtml(JsonValue data) {
-    var runs = data.Get("runs");
+string HistoryHead() {
     var html = """
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
@@ -136,12 +135,24 @@ footer{line-height:1.8}
 @media(max-width:620px){main{padding:16px 12px}article{display:block}.cell{border:none;border-top:1px solid #e4ebf4;margin:8px 0;padding-top:10px}.top{font-size:12px}h1{font-size:25px}}
 </style></head><body><main><div class="top"><strong><b>z42</b>Benchmarks</strong>
 """;
+    return html;
+}
+
+string HistoryHtml(JsonValue data) { return RenderRuns(data, false); }
+
+string RenderRuns(JsonValue data, bool stability) {
+    var html = HistoryHead();
+    var runs = data.Get("runs");
     html += "<span>Linux x64 · " + runs.Length().ToString() + " 次运行</span></div>";
     html += """
 <h1>历史趋势</h1>
 <p>显示最新读数与相对首次的变化。正值表示消耗增加，负值表示消耗减少。单轮波动需复测，不能据此判定回归。</p>
 """;
     var variants = MetricKeys(data.Get("comparisons").At(0));
+    if (stability) {
+        html = html.Replace("历史趋势", "运行稳定性").Replace("<h1>", "<a href='history.html'>Z42 版本趋势</a> · <a href='report.html'>当前对比</a><h1>");
+        variants = HistoryModes(data.Get("comparisons").At(0));
+    }
     var nav = "<nav>";
     foreach (var lang in variants) {
         html += "<input type=radio name=lang id=" + lang + (lang == variants[0] ? " checked>" : ">");

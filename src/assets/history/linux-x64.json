@@ -1,0 +1,218 @@
+{
+  "format": 1,
+  "target": "linux-x64",
+  "entries": [
+    {
+      "commit": "a5b1765e8bd1643fcf05e93cb7f1216a1e035f12",
+      "z42_commit": "",
+      "z42_sha256": "cdd949ae2726cccc0060eda54f775dd75125a17215445360a7ea306b6848a90a",
+      "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+      "started_ms": 1797504290540,
+      "rounds": 4,
+      "cases": [
+        {
+          "case": "basic.int_sum",
+          "version": 1,
+          "track": "matched",
+          "unit": "element",
+          "input_sha256": "ccb41dca76eb853419aa982ece626196173e9b92db8d7483f7f565608bd1515b",
+          "elements": 8192,
+          "iterations": 32768,
+          "warmup": 32,
+          "metrics": {
+            "z42-interp": {
+              "cpu_ns_per_op": 51.427632570266724,
+              "wall_ns_per_op": 51.42211537621915,
+              "peak_mib": 17.8984375,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-17) nightly"
+            },
+            "z42-jit": {
+              "cpu_ns_per_op": 2.123415470123291,
+              "wall_ns_per_op": 2.1246978044509888,
+              "peak_mib": 25.884765625,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-17) nightly"
+            }
+          }
+        },
+        {
+          "case": "language.virtual_call",
+          "version": 1,
+          "track": "matched",
+          "unit": "call",
+          "input_sha256": "46bb4ded22d53e0bba06c54cea90f2b8cace7ab246404774524bb93d2edb5293",
+          "elements": 4096,
+          "iterations": 6144,
+          "warmup": 32,
+          "metrics": {
+            "z42-interp": {
+              "cpu_ns_per_op": 134.9051793416341,
+              "wall_ns_per_op": 134.9210722645124,
+              "peak_mib": 17.35546875,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-17) nightly"
+            },
+            "z42-jit": {
+              "cpu_ns_per_op": 94.7713851928711,
+              "wall_ns_per_op": 94.81902972857156,
+              "peak_mib": 25.814453125,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-17) nightly"
+            }
+          }
+        },
+        {
+          "case": "stdlib.list_append",
+          "version": 1,
+          "track": "library",
+          "unit": "append",
+          "input_sha256": "589dd4f2ded248df91b59682212422ea211a1914afcd3ab45eee8ffcfbb83950",
+          "elements": 1024,
+          "iterations": 16384,
+          "warmup": 32,
+          "metrics": {
+            "z42-interp": {
+              "cpu_ns_per_op": 217.25893020629883,
+              "wall_ns_per_op": 217.28392088413239,
+              "peak_mib": 54.833984375,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-17) nightly"
+            },
+            "z42-jit": {
+              "cpu_ns_per_op": 57.220458984375,
+              "wall_ns_per_op": 57.39696228504181,
+              "peak_mib": 61.986328125,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-17) nightly"
+            }
+          }
+        },
+        {
+          "case": "algorithm.binary_search",
+          "version": 1,
+          "track": "matched",
+          "unit": "query",
+          "input_sha256": "245e17b1480f8f3cc6b12faf717d73e2e699e973a64edb37c054e7e1974b8772",
+          "elements": 256,
+          "iterations": 16384,
+          "warmup": 32,
+          "metrics": {
+            "z42-interp": {
+              "cpu_ns_per_op": 840.4254913330078,
+              "wall_ns_per_op": 840.1332778930664,
+              "peak_mib": 16.927734375,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-17) nightly"
+            },
+            "z42-jit": {
+              "cpu_ns_per_op": 61.98883056640625,
+              "wall_ns_per_op": 60.096487283706665,
+              "peak_mib": 26.244140625,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-17) nightly"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "commit": "0af972b0eee0483e0061417e196180d8ac18a293",
+      "z42_commit": "88f5baae0205458f6460b9583161b0606b7617dd",
+      "z42_sha256": "ed4c27690e430588c7d7e1ec66f23ed374a7eaaa214023094203d5032481cbf1",
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "started_ms": 1797557077899,
+      "rounds": 4,
+      "cases": [
+        {
+          "case": "basic.int_sum",
+          "version": 1,
+          "track": "matched",
+          "unit": "element",
+          "input_sha256": "ccb41dca76eb853419aa982ece626196173e9b92db8d7483f7f565608bd1515b",
+          "elements": 8192,
+          "iterations": 32768,
+          "warmup": 32,
+          "metrics": {
+            "z42-interp": {
+              "cpu_ns_per_op": 52.656978368759155,
+              "wall_ns_per_op": 52.648920867592096,
+              "peak_mib": 17.599609375,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-18) nightly"
+            },
+            "z42-jit": {
+              "cpu_ns_per_op": 1.8998980522155762,
+              "wall_ns_per_op": 1.890184784308076,
+              "peak_mib": 24.744140625,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-18) nightly"
+            }
+          }
+        },
+        {
+          "case": "language.virtual_call",
+          "version": 1,
+          "track": "matched",
+          "unit": "call",
+          "input_sha256": "46bb4ded22d53e0bba06c54cea90f2b8cace7ab246404774524bb93d2edb5293",
+          "elements": 4096,
+          "iterations": 6144,
+          "warmup": 32,
+          "metrics": {
+            "z42-interp": {
+              "cpu_ns_per_op": 111.65936787923178,
+              "wall_ns_per_op": 111.37697096665701,
+              "peak_mib": 17.072265625,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-18) nightly"
+            },
+            "z42-jit": {
+              "cpu_ns_per_op": 29.404958089192707,
+              "wall_ns_per_op": 29.37571084499359,
+              "peak_mib": 24.57421875,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-18) nightly"
+            }
+          }
+        },
+        {
+          "case": "stdlib.list_append",
+          "version": 1,
+          "track": "library",
+          "unit": "append",
+          "input_sha256": "589dd4f2ded248df91b59682212422ea211a1914afcd3ab45eee8ffcfbb83950",
+          "elements": 1024,
+          "iterations": 16384,
+          "warmup": 32,
+          "metrics": {
+            "z42-interp": {
+              "cpu_ns_per_op": 101.62591934204102,
+              "wall_ns_per_op": 101.20672687888145,
+              "peak_mib": 54.560546875,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-18) nightly"
+            },
+            "z42-jit": {
+              "cpu_ns_per_op": 87.91685104370117,
+              "wall_ns_per_op": 87.57691970467567,
+              "peak_mib": 61.44921875,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-18) nightly"
+            }
+          }
+        },
+        {
+          "case": "algorithm.binary_search",
+          "version": 1,
+          "track": "matched",
+          "unit": "query",
+          "input_sha256": "245e17b1480f8f3cc6b12faf717d73e2e699e973a64edb37c054e7e1974b8772",
+          "elements": 256,
+          "iterations": 16384,
+          "warmup": 32,
+          "metrics": {
+            "z42-interp": {
+              "cpu_ns_per_op": 1060.9626770019531,
+              "wall_ns_per_op": 1060.8100477457047,
+              "peak_mib": 16.685546875,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-18) nightly"
+            },
+            "z42-jit": {
+              "cpu_ns_per_op": 54.836273193359375,
+              "wall_ns_per_op": 54.359058260917664,
+              "peak_mib": 25.052734375,
+              "version": "z42 0.9.0 (linux-x64, 2026-12-18) nightly"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
