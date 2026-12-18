@@ -5,6 +5,11 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      nightly_update:
+        description: Check for changes before measuring on main
+        type: boolean
+        default: false
   schedule:
     - cron: '23 */6 * * *'
 
@@ -19,7 +24,10 @@ permissions:
 jobs:
   nightly:
     # Same-repository PR commits already have a push check.
-    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && (github.event_name != 'schedule' || (github.repository == 'z42-lang/benchmarks' && vars.BENCHMARK_PAGES != 'false'))
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) &&
+      ((github.event_name != 'schedule' && !inputs.nightly_update) ||
+       (github.repository == 'z42-lang/benchmarks' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES != 'false'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -30,6 +38,7 @@ jobs:
       - name: Resolve one nightly release snapshot
         id: sdk
         env:
+          CHECK_UPDATE: ${{ github.event_name == 'schedule' || inputs.nightly_update == true }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -40,9 +49,16 @@ jobs:
           revision=$(jq -er '.body | capture("commit `(?<rev>[0-9a-f]{7,40})`").rev' release.json)
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            last=$(curl -fsSL --retry 3 "https://z42-lang.github.io/benchmarks/summary.json?run=$GITHUB_RUN_ID" | jq -er '.z42_sha256')
-            if [[ "$last" == "$digest" ]]; then exit 0; fi
+          echo "Z42 nightly $revision · SHA-256 $digest" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$CHECK_UPDATE" == true ]]; then
+            curl -fsSL --retry 3 "https://z42-lang.github.io/benchmarks/summary.json?run=$GITHUB_RUN_ID" -o published.json
+            last=$(jq -er '.z42_sha256' published.json)
+            commit=$(jq -er '.commit' published.json)
+            if [[ "$last" == "$digest" && "$commit" == "$GITHUB_SHA" ]]; then
+              echo "SDK and benchmark commit already published. Skipping measurement." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "SDK or benchmark commit changed. Running benchmarks." >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "measure=true" >> "$GITHUB_OUTPUT"
 

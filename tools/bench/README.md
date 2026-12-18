@@ -115,7 +115,8 @@ main 每次推送或手动运行成功后自动发布 [最新报告](https://z42
 
 ### Z42 版本历史
 
-- 每 6 小时检查一次滚动 nightly，SDK 摘要变化才触发定时测试。两次检查之间被覆盖的构建不会补测。推送和手动运行照常测试。
+- nightly 发布后，z42 可通过 `workflow_dispatch` 向本仓库 main 发送 `nightly_update=true`。先合入接收端，再在 z42 仓库的 Actions secrets 中配置 `BENCHMARKS_DISPATCH_TOKEN`，使用仅对 z42-lang/benchmarks 授予 Actions 写权限的细粒度令牌。通知只请求检查，SDK 仍从官方发布获取。
+- 无论通知是否配置，每 6 小时仍检查一次。自动检查对比线上报告的 SDK SHA-256 和 benchmarks 提交，两者都相同就跳过测量。检查只取最新构建，期间被覆盖的版本不会补测。推送和普通手动运行仍完整测试。
 - 主分支发布前读取 Pages 的 `summary.json` 和 `history.json`，校验最后一次记录的提交及 SDK 摘要。读取或校验失败会停止发布。首次迁移使用下方两次已发布的测量。主分支从读取到部署串行执行，只有最新提交可发布。
 - 每个平台独立归档。相同 SDK SHA-256 重新测量后替换旧记录，新 SDK 追加。每条只保留 Z42 解释执行和可用 JIT 的 CPU、墙钟时间、峰值内存中位数，以及版本、主机、工作量与提交信息。跨 CPU 型号断线。输入摘要、用例版本或工作量变化显示缺测。相同型号也不能保证同机，重要回归需固定机器复测。
 - [首次归档](../../src/assets/history/linux-x64.json) 取自 [a5b1765](https://github.com/z42-lang/benchmarks/actions/runs/50034427561) 与 [0af972b](https://github.com/z42-lang/benchmarks/actions/runs/50200556123) 的 summary.json 和原轮次页。前者缺少 Z42 提交记录，后者通过 SDK SHA-256 对应到 88f5baa。
