@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 abstract class Stepper
 {
     public abstract int Step(int x);
@@ -28,5 +30,22 @@ static class VirtualCall
         int x = 0;
         for (int i = 0; i < receivers.Length; i++) x = receivers[i].Step(x);
         return x;
+    }
+}
+
+sealed class VirtualCallCase(JsonElement input) : IWorkload
+{
+    readonly Stepper[] objects = VirtualCall.Receivers(input.Deserialize<int[]>()!);
+    public int Size => objects.Length;
+
+    public long RunBatch(int count)
+    {
+        var data = objects;
+        long checksum = 0;
+        for (int i = 0; i < count; i++)
+        {
+            checksum += VirtualCall.Run(data);
+        }
+        return checksum;
     }
 }

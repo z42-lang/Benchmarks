@@ -1,4 +1,5 @@
 namespace Candidate;
+using Std.Json;
 
 public abstract class Stepper {
     public abstract int Step(int x);
@@ -24,4 +25,23 @@ int VirtualCall(Stepper[] receivers) {
     int x = 0;
     for (int i = 0; i < receivers.Length; i++) x = receivers[i].Step(x);
     return x;
+}
+
+public class VirtualCallCase : Workload {
+    private Stepper[] objects;
+
+    public VirtualCallCase(JsonValue input) {
+        objects = Receivers(Integers(input));
+    }
+
+    public override int Size() { return objects.Length; }
+
+    public override long RunBatch(int count) {
+        var data = objects;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            checksum += VirtualCall(data);
+        }
+        return checksum;
+    }
 }

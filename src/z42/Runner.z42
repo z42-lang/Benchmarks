@@ -1,0 +1,44 @@
+namespace Candidate;
+using Std.IO;
+using Std.Json;
+using Std.Time;
+
+// Linux stat fields 14 and 15 start at index 11 after the command name.
+long CpuTicks() {
+    var stat = File.ReadAllText("/proc/self/stat");
+    var fields = stat.Substring(stat.LastIndexOf(")") + 2).Split(" ");
+    return Int64.Parse(fields[11]) + Int64.Parse(fields[12]);
+}
+
+long PeakBytes() {
+    foreach (var line in File.ReadAllText("/proc/self/status").Split("\n")) {
+        if (line.StartsWith("VmHWM:")) return Int64.Parse(line.Substring(6).Trim().Split(" ")[0]) * 1024;
+    }
+    return -1;
+}
+
+public abstract class Workload {
+    public abstract int Size();
+    public abstract long RunBatch(int count);
+    public virtual void WriteOutput(JsonValue result) {}
+}
+
+JsonValue Measure(Workload workload, int loops, int warmup) {
+    long checksum = workload.RunBatch(warmup);
+    var watch = Stopwatch.StartNew();
+    long before = CpuTicks();
+    watch.Restart();
+    checksum += workload.RunBatch(loops);
+    long elapsed = watch.Elapsed().TotalNanoseconds();
+    long cpu = CpuTicks() - before;
+    long peak = PeakBytes();
+
+    var result = JsonValue.OfObject();
+    workload.WriteOutput(result);
+    result.Set("checksum", JsonValue.OfLong(checksum));
+    result.Set("ops", JsonValue.OfLong(workload.Size() * loops));
+    result.Set("wall_ns", JsonValue.OfLong(elapsed));
+    result.Set("cpu_ticks", JsonValue.OfLong(cpu));
+    result.Set("peak_rss_bytes", JsonValue.OfLong(peak));
+    return result;
+}

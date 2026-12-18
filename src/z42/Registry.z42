@@ -1,0 +1,16 @@
+namespace Candidate;
+using Std.Json;
+
+Workload Prepare(string id, JsonValue input) {
+    if (id == "basic.int_sum") return new IntSumCase(input);
+    if (id == "language.virtual_call") return new VirtualCallCase(input);
+    if (id == "algorithm.binary_search") return new BinarySearchCase(input);
+    if (id == "stdlib.list_append") return new ListAppendCase(input);
+    throw new ArgumentException(id);
+}
+
+int[] Integers(JsonValue data) {
+    var values = new int[data.Length()];
+    for (int i = 0; i < values.Length; i++) values[i] = (int)data.At(i).AsLong();
+    return values;
+}

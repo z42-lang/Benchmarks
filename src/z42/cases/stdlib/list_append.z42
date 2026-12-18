@@ -1,8 +1,39 @@
 namespace Candidate;
+using Std.Json;
 using Std.Collections;
 
 List<int> ListAppend(int[] values) {
     var items = new List<int>();
     for (int i = 0; i < values.Length; i++) items.Add(values[i]);
     return items;
+}
+
+public class ListAppendCase : Workload {
+    private int[] values;
+    private List<int> items = new List<int>();
+
+    public ListAppendCase(JsonValue input) {
+        values = Integers(input);
+    }
+
+    public override int Size() { return values.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        var buffer = items;
+        int size = Size();
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            buffer = ListAppend(data);
+            if (size > 0) checksum += buffer[i % size];
+        }
+        items = buffer;
+        return checksum;
+    }
+
+    public override void WriteOutput(JsonValue result) {
+        var answer = JsonValue.OfArray();
+        for (int i = 0; i < items.Count; i++) answer.Add(JsonValue.OfLong(items[i]));
+        result.Set("output", answer);
+    }
 }
