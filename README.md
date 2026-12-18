@@ -14,7 +14,7 @@ Linux x64 已支持三种语言、四个用例的冒烟测试和离线报告重�
 
 [打开 Benchmarks 工作流](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml) · [查看 main 提交记录](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml?query=branch%3Amain)
 
-1. 在提交或 PR 的 Checks 里打开 **Benchmarks → benchmark**，进入该次运行的 **Summary**，直接查看四项对比表。报告中标注了实际测试的 Git SHA。
+1. 在提交或 PR 的 Checks 里打开 **Benchmarks → benchmark**，进入该次运行的 **Summary**，直接查看四项对比表。报告顶部列出 Z42 构建、C# 使用的 .NET 运行时与 SDK、CPython 版本，以及 benchmarks 提交号。
 2. 在 **Artifacts** 下载对应的 `benchmarks-<SHA>`，解压后打开 `report.html`，点击“Z42 版本趋势”或“运行稳定性”。下载需要登录 GitHub，报告包保留 30 天。
 3. 在本地复现，可用 [z42 最新 nightly Linux x64](https://github.com/z42-lang/z42/releases/tag/nightly) 执行以下命令。输出位于 `artifacts/commit/`。
 
