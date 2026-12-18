@@ -1,5 +1,6 @@
 {
   "id": "algorithm.binary_search", "version": 1, "track": "matched",
+  "title": "二分查找", "generator": "queries", "oracle": "lower_bound",
   "references": ["language/arrays.md", "language/control-flow.md"],
   "unit": "query",
   "setup": "准备非降序 int32 数组 a、查询序列 q 和等长输出缓冲区。数组长度小于 2^31。",

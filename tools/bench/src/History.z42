@@ -73,6 +73,7 @@ JsonValue HistoryData(JsonValue runs) {
     for (int i = 0; i < cases.Length(); i++) {
         var row = JsonValue.OfObject();
         row.Set("case", cases.At(i).Get("case"));
+        if (cases.At(i).ContainsKey("title")) row.Set("title", cases.At(i).Get("title"));
         foreach (var lang in MetricKeys(cases.At(i).Get("metrics"))) {
             var metrics = JsonValue.OfObject();
             bool same = SamePackage(runs, lang);

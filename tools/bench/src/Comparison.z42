@@ -73,20 +73,6 @@ string MarkdownOverview(JsonValue index) {
     return text + "\n";
 }
 
-string CaseTitle(string name) {
-    if (name == "basic.int_sum") return "整数求和";
-    if (name == "language.virtual_call") return "虚方法调用";
-    if (name == "stdlib.list_append") return "列表追加";
-    if (name == "algorithm.binary_search") return "二分查找";
-    if (name == "basic.positive_sum") return "正数分支求和";
-    if (name == "basic.field_sum") return "对象字段求和";
-    if (name == "basic.prefix_sum") return "前缀和写入";
-    if (name == "language.direct_call") return "普通函数调用";
-    if (name == "stdlib.list_index") return "列表索引求和";
-    if (name == "algorithm.insertion_sort") return "插入排序";
-    return Escape(name);
-}
-
 string Chart(JsonValue metrics, string key, string title, string style) {
     double largest = 0.0;
     foreach (var lang in MetricKeys(metrics)) {
@@ -117,7 +103,7 @@ string CaseCard(JsonValue item, string rounds) {
     var metrics = item.Get("metrics");
     var track = item.Get("track").AsString();
     var group = track == "matched" ? "等价实现" : (track == "library" ? "标准库" : Escape(track));
-    var html = "<article><header><h2>" + CaseTitle(name) + "</h2><small>" + group + "</small></header>"
+    var html = "<article id='case-" + Escape(name) + "'" + AreaTag(item) + "><header><h2>" + CaseTitle(item) + "</h2><small>" + group + "</small></header>"
         + "<code>" + Escape(name) + "</code><section>"
         + Chart(metrics, "cpu_ns_per_op", "CPU 时间 · ns/op", "cpu")
         + Chart(metrics, "wall_ns_per_op", "墙钟时间 · ns/op", "wall")
@@ -131,7 +117,7 @@ string CaseCard(JsonValue item, string rounds) {
             + "</td><td>" + JsonValue.Stringify(row.Get("cpu_ticks")) + "</td><td>"
             + JsonValue.Stringify(row.Get("wall_ns")) + "</td><td>" + JsonValue.Stringify(row.Get("peak_rss_bytes")) + "</td></tr>";
     }
-    return html + "</table><code>输入 SHA-256 · " + Escape(item.Get("input_sha256").AsString()) + "</code></details></article>";
+    return html + "</table><code>输入 SHA-256 · " + Escape(item.Get("input_sha256").AsString()) + "</code></details><a class=back href='#overview'>返回概览 ↑</a></article>";
 }
 
 string MarkdownReport(JsonValue index) {

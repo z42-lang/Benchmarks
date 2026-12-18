@@ -46,7 +46,7 @@ JsonValue Aggregate(JsonValue runs, string revision) {
     var first = runs.At(0).Get("cases");
     for (int i = 0; i < first.Length(); i++) {
         var item = JsonValue.OfObject();
-        foreach (var key in ["case", "unit", "track", "version", "ops", "input_sha256", "warmup", "iterations", "elements"]) {
+        foreach (var key in ["case", "title", "unit", "track", "version", "ops", "input_sha256", "warmup", "iterations", "elements"]) {
             item.Set(key, first.At(i).Get(key));
         }
         var metrics = JsonValue.OfObject();

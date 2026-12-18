@@ -1,5 +1,6 @@
 {
   "id": "basic.int_sum", "version": 1, "track": "matched",
+  "title": "整数求和", "generator": "integers", "oracle": "sum",
   "references": ["language/types.md", "language/operators.md"],
   "unit": "element",
   "setup": "准备有符号整数序列，所有元素和任意前缀和均在 int32 范围内。",

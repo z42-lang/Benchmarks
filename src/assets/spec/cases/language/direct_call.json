@@ -1,5 +1,6 @@
 {
   "id": "language.direct_call", "version": 1, "track": "matched",
+  "title": "普通函数调用", "generator": "tags", "oracle": "steps",
   "references": ["language/functions.md", "language/arrays.md"],
   "unit": "call",
   "setup": "与虚调用共享 0/1 标签，计时前分别转换为 +1/-1 的增量数组。所有前缀和均在 int32 范围内。",

@@ -1,0 +1,116 @@
+namespace Bench;
+using Std.Json;
+using Std.Collections;
+
+// Older archives have no title. Rendering never needs today's spec files.
+string CaseTitle(JsonValue row) {
+    return Escape(row.Get(row.ContainsKey("title") ? "title" : "case").AsString());
+}
+
+string Area(JsonValue row) {
+    var id = row.Get("case").AsString();
+    var area = id.Split(".")[0];
+    for (int i = 0; i < area.Length; i++) {
+        if (!"abcdefghijklmnopqrstuvwxyz0123456789_-".Contains(area.Substring(i, 1))) return "other";
+    }
+    return area == "" ? "other" : area;
+}
+
+string AreaLabel(string area) {
+    if (area == "basic") return "基础";
+    if (area == "language") return "语言机制";
+    if (area == "stdlib") return "标准库";
+    if (area == "algorithm") return "算法";
+    return Escape(area);
+}
+
+string AreaTag(JsonValue row) {
+    return " data-area='" + Escape(Area(row)) + "'";
+}
+
+// The same radio controls filter the overview, detail cards and history panels.
+string AreaFilters(JsonValue cases) {
+    var areas = new List<string>();
+    var counts = JsonValue.OfObject();
+    for (int i = 0; i < cases.Length(); i++) {
+        var area = Area(cases.At(i));
+        if (!counts.ContainsKey(area)) {
+            areas.Add(area);
+            counts.Set(area, JsonValue.OfLong(0));
+        }
+        counts.Set(area, JsonValue.OfLong(counts.Get(area).AsLong() + 1));
+    }
+    if (areas.Count < 2) return "";
+    var css = "<style>.filters{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.filters label{font-size:13px;padding:5px 12px}@media(max-width:480px){.filters label{padding:5px 7px;font-size:12px}}";
+    var controls = "";
+    var labels = "<div class='filters' role='group' aria-label='按领域筛选'>";
+    for (int i = 0; i <= areas.Count; i++) {
+        var id = "area-" + i.ToString();
+        var label = "全部 " + cases.Length().ToString();
+        if (i > 0) {
+            var area = areas[i - 1];
+            label = AreaLabel(area) + " " + counts.Get(area).AsLong().ToString();
+            css += "#" + id + ":checked~* [data-area]:not([data-area='" + area + "']){display:none}";
+        }
+        controls += "<input type=radio name=area id=" + id + (i == 0 ? " checked>" : ">");
+        labels += "<label for=" + id + ">" + label + "</label>";
+        css += "#" + id + ":checked~.filters [for=" + id + "]{background:#11695e;color:white;border-color:#11695e}"
+            + "#" + id + ":focus-visible~.filters [for=" + id + "]{outline:3px solid #d89414}";
+    }
+    return css + "</style>" + controls + labels + "</div>";
+}
+
+// Use the same ratio and precision rules as the detailed charts.
+string OverviewValue(JsonValue metrics, string lang, string key, string style) {
+    var html = "";
+    foreach (var basis in ["python", "csharp"]) {
+        var value = metrics.Get(lang).Get(key);
+        var base = metrics.Get(basis).Get(key);
+        var color = "";
+        if (!value.IsNull() && !base.IsNull() && base.AsDouble() > 0) {
+            if (value.AsDouble() > base.AsDouble()) color = " higher";
+            if (value.AsDouble() < base.AsDouble()) color = " lower";
+        }
+        html += "<span class='vs-" + basis + " " + style + color + "'>" + Escape(Ratio(metrics, lang, basis, key)) + "</span>";
+    }
+    return html;
+}
+
+string CaseOverview(JsonValue cases) {
+    var modes = MetricKeys(cases.At(0).Get("metrics"));
+    var html = "<details class='overview' open><summary>用例概览 · 相对值</summary><div class='scroll'><table><thead><tr><th scope=col>用例</th>";
+    foreach (var lang in modes) {
+        if (PackageKey(lang) != "z42") continue;
+        html += "<th scope=col>" + Label(lang) + "<br><span class=cpu>CPU</span><span class=wall>墙钟</span></th>"
+            + "<th scope=col>" + Label(lang) + "<br>峰值内存</th>";
+    }
+    html += "</tr></thead><tbody>";
+    for (int i = 0; i < cases.Length(); i++) {
+        var item = cases.At(i);
+        var metrics = item.Get("metrics");
+        var id = Escape(item.Get("case").AsString());
+        html += "<tr" + AreaTag(item) + "><th scope=row><a href='#case-" + id + "'>" + CaseTitle(item) + "</a></th>";
+        foreach (var lang in modes) {
+            if (PackageKey(lang) != "z42") continue;
+            html += "<td>" + OverviewValue(metrics, lang, "cpu_ns_per_op", "cpu")
+                + OverviewValue(metrics, lang, "wall_ns_per_op", "wall") + "</td><td>"
+                + OverviewValue(metrics, lang, "peak_mib", "memory") + "</td>";
+        }
+        html += "</tr>";
+    }
+    return html + "</tbody></table></div></details>";
+}
+
+void CheckNavigation() {
+    var rows = JsonValue.Parse("""[{"case":"example.a","title":"A & B"},{"case":"example.b"},{"case":"new_area.c"}]""");
+    Require(CaseTitle(rows.At(0)) == "A &amp; B" && CaseTitle(rows.At(1)) == "example.b", "title fallback");
+    var controls = AreaFilters(rows);
+    Require(controls.Contains("example 2") && controls.Contains("new_area 1"), "area counts");
+    var metrics = JsonValue.Parse("""{"z42-interp":{"cpu_ns_per_op":2,"wall_ns_per_op":4,"peak_mib":6},"python":{"cpu_ns_per_op":4,"wall_ns_per_op":0,"peak_mib":null},"csharp":{"cpu_ns_per_op":1,"wall_ns_per_op":1,"peak_mib":1}}""");
+    var cases = JsonValue.OfArray();
+    rows.At(0).Set("metrics", metrics);
+    cases.Add(rows.At(0));
+    var html = CaseOverview(cases);
+    Require(AreaFilters(cases) == "" && !html.Contains("JIT") && html.Contains("#case-example.a"), "single interpreter case");
+    Require(html.Contains(">0.5</span>") && html.Contains("4 原值") && html.Contains("精度不足"), "overview ratios");
+}

@@ -1,5 +1,6 @@
 {
   "id": "stdlib.list_append", "version": 1, "track": "library",
+  "title": "列表追加", "generator": "integers", "oracle": "identity",
   "references": ["stdlib/core.List.md"],
   "unit": "append",
   "setup": "准备 int32 值序列。",

@@ -37,6 +37,7 @@ JsonValue CaseSummary(JsonValue plan, JsonValue config, string root, bool legacy
     var track = legacy ? "matched" : config.Get("track").AsString();
     var item = JsonValue.OfObject();
     item.Set("case", JsonValue.OfString(name));
+    if (config.ContainsKey("title")) item.Set("title", config.Get("title"));
     item.Set("track", JsonValue.OfString(track));
     item.Set("unit", JsonValue.OfString(unit));
     item.Set("ops", JsonValue.OfLong(ops));

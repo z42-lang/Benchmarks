@@ -1,0 +1,29 @@
+namespace Bench;
+using Std.Json;
+
+int InputSize(JsonValue spec, JsonValue input) {
+    return spec.Get("generator").AsString() == "queries" ? input.Get("q").Length() : input.Length();
+}
+
+JsonValue Workload(JsonValue spec, int size) {
+    var generator = spec.Get("generator").AsString();
+    var data = JsonValue.OfArray();
+    if (generator == "queries") {
+        // Fixed sorted table with duplicates. Queries include both outer boundaries.
+        var sorted = JsonValue.OfArray();
+        for (int i = 0; i < 512; i++) sorted.Add(JsonValue.OfLong(i / 2 - 128));
+        for (int i = 0; i < size; i++) data.Add(JsonValue.OfLong((i * 73) % 263 - 131));
+        var input = JsonValue.OfObject();
+        input.Set("a", sorted);
+        input.Set("q", data);
+        return input;
+    }
+    bool tags = generator == "tags";
+    Require(tags || generator == "integers", spec.Get("id").AsString() + " unknown generator " + generator);
+    for (int i = 0; i < size; i++) {
+        int value = (i * 73 + 19) % 251 - 125;
+        if (tags) value = value < 0 ? 1 : 0;
+        data.Add(JsonValue.OfLong(value));
+    }
+    return data;
+}

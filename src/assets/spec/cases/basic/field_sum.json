@@ -1,5 +1,6 @@
 {
   "id": "basic.field_sum", "version": 1, "track": "matched",
+  "title": "对象字段求和", "generator": "integers", "oracle": "sum",
   "references": ["language/classes.md", "language/arrays.md"],
   "unit": "element",
   "setup": "准备 int32 序列，任意前缀和均在 int32 范围内。计时前为每项创建一个对象并写入字段。",
