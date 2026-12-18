@@ -20,6 +20,7 @@ JsonValue NightlyPoint(JsonValue report) {
     for (int i = 0; i < cases.Length(); i++) {
         var item = cases.At(i);
         var row = JsonValue.OfObject();
+        if (item.ContainsKey("title")) row.Set("title", item.Get("title"));
         foreach (var key in ["case", "version", "track", "unit", "input_sha256", "elements", "iterations", "warmup"]) {
             Require(item.ContainsKey(key), "missing workload field " + key);
             row.Set(key, item.Get(key));

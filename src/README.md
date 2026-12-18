@@ -12,11 +12,23 @@
 
 ## 新增用例
 
-以 `algorithm.binary_search` 为例，三种语言都采用相同的分工。
+以 [algorithm.binary_search](assets/spec/cases/algorithm/binary_search.json) 为例，三种语言都采用相同的分工。
 
-1. 在 `assets/spec/cases/algorithm/` 定义输入、操作单位、边界向量与期望值。同步维护 `tools/bench/src/Oracle.z42` 的独立答案和 `Smoke.z42` 的输入生成逻辑，在目标 profile 中登记工作量。
-2. 在各语言的 `cases/algorithm/` 中放置算法和对应的用例类。构造时解析输入、准备可复用缓冲区，声明单次操作数。二分查找按查询数计量。规范要求计时的分配（如每次追加前新建列表）仍放在算法内部。
+1. 在 `assets/spec/cases/<领域>/` 新建规格，填写 `title`、`generator`、`oracle`、操作单位及校验向量。在 [目标配置](../profiles/linux-x64.smoke.json) 登记 ID 和工作量。报告按 ID 首段自动分组，标题来自规格。
+2. 在各语言的 `cases/<领域>/` 中放置算法和对应的用例类。构造时解析输入、准备可复用缓冲区，声明单次操作数。二分查找按查询数计量。规范要求计时的分配（如每次追加前新建列表）仍放在算法内部。
 3. 在各语言的 `Registry.z42`、`Registry.cs` 和 `registry.py` 中登记 ID 与构造函数。入口只处理命令行与 JSON，Runner 负责预热、计时、采样与结果封装。新增用例无需修改这两层。
 4. 在仓库根目录运行 `z42 run tools/bench -- check` 和 `z42 run tools/bench -- smoke algorithm.binary_search`，把命令中的 ID 换成新用例。
+
+### 复用输入和答案
+
+| generator | 输入 | 可用的 oracle |
+|---|---|---|
+| `integers` | 有正负数的整数数组 | `sum`、`positive_sum`、`prefix_sum`、`identity`、`sorted` |
+| `tags` | 0/1 标签数组 | `steps` |
+| `queries` | 有序表与查询序列 | `lower_bound` |
+
+已有规则可直接复用。需要新行为时，在 [Workload.z42](../tools/bench/src/Workload.z42) 添加生成和计数逻辑，在 [Oracle.z42](../tools/bench/src/Oracle.z42) 实现独立验算。语义或计量口径改变时递增规格版本。用 `z42 run tools/bench -- cases` 确认配置。
+
+### 批次约定
 
 Runner 分别调用一次 `RunBatch(count)`（Python 为 `run_batch`）完成预热和正式测量。每批从索引 0 开始，返回本批校验和。标量逐次累加，序列逐次取 `output[i % size]` 累加，空序列跳过取值。两批校验和相加，操作数只统计正式批次。完整序列在计时和峰值采样结束后写入结果。热循环直接调用算法，禁止逐次查询注册表或通过通用回调分派。

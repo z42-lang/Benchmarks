@@ -1,5 +1,6 @@
 {
   "id": "language.virtual_call", "version": 1, "track": "matched",
+  "title": "虚方法调用", "generator": "tags", "oracle": "steps",
   "references": ["language/dispatch.md", "language/inheritance.md"],
   "unit": "call",
   "setup": "创建两个子类实例，按输入标签 0 和 1 预建基类引用序列。限制序列长度小于 2^30。",

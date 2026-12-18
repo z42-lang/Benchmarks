@@ -78,7 +78,7 @@ string NightlyHtml(JsonValue archive) {
         html += "<input type=radio name=mode id=" + mode + (mode == modes[0] ? " checked>" : ">");
         nav += "<label for=" + mode + ">" + Label(mode) + "</label>";
     }
-    html += nav + "</nav>";
+    html += nav + "</nav>" + AreaFilters(cases);
     foreach (var mode in modes) {
         html += "<section class='" + mode + "'><div class='caption'><span>" + VersionDate(entries.At(0))
             + "</span><span>最新 · " + VersionDate(latest) + " · " + Escape(Z42Build(latest)) + " · " + Escape(latest.Get("cpu_model").AsString()) + "</span></div>";
@@ -87,7 +87,7 @@ string NightlyHtml(JsonValue archive) {
             var name = row.Get("case").AsString();
             var readings = JsonValue.OfArray();
             for (int j = 0; j < entries.Length(); j++) readings.Add(FindReading(entries.At(j), row, mode));
-            html += "<article><header><h2>" + CaseTitle(name) + "</h2><code>" + Escape(name) + "</code></header>"
+            html += "<article" + AreaTag(row) + "><header><h2>" + CaseTitle(row) + "</h2><code>" + Escape(name) + "</code></header>"
                 + VersionCell(entries, readings, "cpu_ns_per_op", "CPU · ns/op")
                 + VersionCell(entries, readings, "wall_ns_per_op", "墙钟 · ns/op")
                 + VersionCell(entries, readings, "peak_mib", "峰值内存 · MiB") + "</article>";

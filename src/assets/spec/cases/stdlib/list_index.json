@@ -1,5 +1,6 @@
 {
   "id": "stdlib.list_index", "version": 1, "track": "library",
+  "title": "列表索引求和", "generator": "integers", "oracle": "sum",
   "references": ["stdlib/core.List.md"],
   "unit": "element",
   "setup": "准备 int32 序列，任意前缀和均在 int32 范围内。计时前逐项追加到标准库动态列表。",

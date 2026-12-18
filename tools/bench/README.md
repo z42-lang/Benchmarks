@@ -6,6 +6,7 @@
 |---|---|
 | check | 离线检查规格、参考页、答案 |
 | check --gaps | 同时输出未关联页面 |
+| cases | 按当前 Linux x64 配置列出用例 ID、名称和操作单位 |
 | list | 列出 Linux x64 锁定包 |
 | fetch 包名 | 按锁文件下载、校验、解压并探测一个版本 |
 | probe [包名] | 只探测指定包的版本和库路径。省略包名时检查全部锁定包，首个缺失项会终止检查 |
@@ -16,6 +17,12 @@
 | history 基线ID 后续ID … | 重新校验至少两次归档，生成趋势图和首尾变化表 |
 
 下载由 z42 调用系统 curl，解压调用 tar。摘要使用 Std.Crypto，整包读入内存，较大 SDK 会占用较多主机内存。下载与校验只在准备阶段执行。
+
+## 查看结果
+
+Linux x64 需要 tar、uname、getconf、可读的 procfs 和用于下载的 curl。使用 [根目录快速开始](../../README.md) 准备工具链。版本选择见[工具链说明](../../docs/toolchains.md)，构建和采样流程见[流水线](../../docs/pipeline.md)。
+
+在 GitHub Actions 的 **Summary** 查看对比表，或下载保留 30 天的 `benchmarks-<SHA>`，解压后打开 `report.html`。本地 `ci` 写入 `artifacts/commit/`。概览按所选基准同时展示时间与峰值内存的相对值。点用例名跳至详情，展开原始读数可查输入摘要和计时刻度。版本趋势和运行稳定性也可按领域筛选。
 
 ## SDK 使用反馈
 

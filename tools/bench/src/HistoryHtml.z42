@@ -82,7 +82,7 @@ string HistoryPanel(JsonValue data, string lang) {
         var row = rows.At(i);
         var metrics = row.Get(lang);
         var name = row.Get("case").AsString();
-        html += "<article><header><h2>" + CaseTitle(name) + "</h2><code>" + Escape(name) + "</code></header>"
+        html += "<article" + AreaTag(row) + "><header><h2>" + CaseTitle(row) + "</h2><code>" + Escape(name) + "</code></header>"
             + TrendCell(metrics.Get("cpu_ns_per_op"), "CPU · ns/op", range)
             + TrendCell(metrics.Get("wall_ns_per_op"), "墙钟 · ns/op", range)
             + TrendCell(metrics.Get("peak_mib"), "峰值内存 · MiB", range) + "</article>";
@@ -162,7 +162,7 @@ string RenderRuns(JsonValue data, bool stability) {
         html += "<input type=radio name=lang id=" + lang + (lang == variants[0] ? " checked>" : ">");
         nav += "<label for=" + lang + ">" + Label(lang) + "</label>";
     }
-    html += nav + "</nav>";
+    html += nav + "</nav>" + AreaFilters(data.Get("comparisons"));
     foreach (var lang in variants) html += HistoryPanel(data, lang);
     return html + "<footer>" + Escape(runs.At(0).Get("cpu_model").AsString())
         + " · 横轴按运行顺序等距排列。CPU 不满 10 刻度时不估算，缺失点不连线。各项可展开查看逐次读数。</footer></main></body></html>";

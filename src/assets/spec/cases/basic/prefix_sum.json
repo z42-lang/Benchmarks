@@ -1,5 +1,6 @@
 {
   "id": "basic.prefix_sum", "version": 1, "track": "matched",
+  "title": "前缀和写入", "generator": "integers", "oracle": "prefix_sum",
   "references": ["language/arrays.md", "language/operators.md"],
   "unit": "element",
   "setup": "准备 int32 序列，任意前缀和均在 int32 范围内。计时前分配等长可复用输出数组。",

@@ -3,9 +3,27 @@ using Std.IO;
 using Std.Collections;
 using Std.Json;
 
+JsonValue LoadSpec(string id) {
+    var path = id.Replace(".", "/") + ".json";
+    CheckRelativePath(path);
+    var spec = JsonValue.Parse(File.ReadAllText("src/assets/spec/cases/" + path));
+    Require(spec.Get("id").AsString() == id, "incorrect case ID " + id);
+    return spec;
+}
+
+void ListCases() {
+    var cases = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json")).Get("cases");
+    for (int i = 0; i < cases.Length(); i++) {
+        var id = cases.At(i).Get("case").AsString();
+        var spec = LoadSpec(id);
+        Console.WriteLine(id + "  " + spec.Get("title").AsString() + "  [" + spec.Get("unit").AsString() + "]");
+    }
+}
+
 void Check(bool gaps) {
     CheckVariants();
     CheckRelative();
+    CheckNavigation();
     CheckVersionHistory();
     var pages = new HashSet<string>();
     var linked = new HashSet<string>();
@@ -26,9 +44,12 @@ void Check(bool gaps) {
         Require(version.IsLong() && version.AsLong() > 0, id + " version");
         var track = spec.Get("track").AsString();
         Require(track == "matched" || track == "library" || track == "optimized", id + " track");
-        foreach (var key in ["unit", "setup", "kernel"]) {
+        foreach (var key in ["title", "generator", "oracle", "unit", "setup", "kernel"]) {
             Require(spec.Get(key).AsString().Trim() != "", id + " " + key);
         }
+        var sample = Workload(spec, 8);
+        Require(InputSize(spec, sample) == 8, id + " generated size");
+        Oracle(spec, sample);
         var refs = spec.Get("references");
         Require(refs.IsArray() && refs.Length() > 0, id + " references");
         for (int i = 0; i < refs.Length(); i++) {
@@ -40,11 +61,20 @@ void Check(bool gaps) {
         Require(vectors.IsArray() && vectors.Length() > 0, id + " vectors");
         for (int i = 0; i < vectors.Length(); i++) {
             var v = vectors.At(i);
-            var answer = Oracle(id, VectorInput(v, id));
+            var input = VectorInput(v, id);
+            var answer = Oracle(spec, input);
             Require(JsonValue.Stringify(answer) == JsonValue.Stringify(v.Get("expected")), id + " vector " + i.ToString());
         }
     }
     Require(ids.Count > 0, "no case specifications found");
+    var selected = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json")).Get("cases");
+    Require(selected.IsArray() && selected.Length() > 0, "empty smoke profile");
+    var seen = new HashSet<string>();
+    for (int i = 0; i < selected.Length(); i++) {
+        var name = selected.At(i).Get("case").AsString();
+        Require(ids.Contains(name) && !seen.Contains(name), "unknown or duplicate smoke case " + name);
+        seen.Add(name);
+    }
     Console.WriteLine(ids.Count.ToString() + " specs verified, " + linked.Count.ToString() + "/" + pages.Count.ToString() + " reference pages linked");
     if (gaps) {
         foreach (var line in lines) {

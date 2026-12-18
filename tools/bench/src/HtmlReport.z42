@@ -31,8 +31,18 @@ label:hover{border-color:#11695e}
 input{position:absolute;width:1px;height:1px;opacity:0}
 #cpu:checked~nav [for=cpu],#wall:checked~nav [for=wall],#cs:checked~nav [for=cs],#py:checked~nav [for=py]{background:#20344f;color:#fff;border-color:#20344f}
 #cpu:focus-visible~nav [for=cpu],#wall:focus-visible~nav [for=wall],#cs:focus-visible~nav [for=cs],#py:focus-visible~nav [for=py]{outline:3px solid #d89414}
-#cpu:checked~.grid .wall,#wall:checked~.grid .cpu,#cs:checked~.grid .vs-python,#py:checked~.grid .vs-csharp{display:none}
+#cpu:checked~* .wall,#wall:checked~* .cpu,#cs:checked~* .vs-python,#py:checked~* .vs-csharp{display:none}
 .grid,section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.overview{background:white;border:1px solid #dce3ec;border-radius:12px;margin:0 0 20px;padding:10px 16px}
+.overview summary{font-size:15px;font-weight:600;color:#20344f}
+.scroll{overflow:auto;max-height:50vh}
+.overview table{border-spacing:0;margin:4px 0;font-size:13px}
+.overview th,.overview td{padding:5px 10px;border-bottom:1px solid #edf2f7;white-space:nowrap}
+.overview thead th{position:sticky;top:0;color:#475d78;background:#f4f7fa}
+.overview tbody tr:hover{background:#f4f7fa}
+.overview .higher{color:#a53b1a;font-weight:bold}.overview .lower{color:#09675c}
+.overview a,.back{color:#216098;text-underline-offset:3px}
+.back{font-size:12px}article:target{outline:2px solid #11695e;scroll-margin-top:12px}
 article{background:#fff;border:1px solid #dce3ec;border-radius:14px;padding:18px 22px 12px}
 h2{font-size:19px;margin:0}
 small{background:#edf2f7;border-radius:5px;padding:3px 8px;color:#445975}
@@ -56,6 +66,9 @@ td:first-child,th:first-child{text-align:left}
 footer{margin-top:16px;font-size:12px;line-height:1.85;overflow-wrap:anywhere}
 @media(max-width:1170px){.grid{grid-template-columns:1fr}}
 @media(max-width:640px){
+.overview{padding:8px}.overview table{font-size:12px}.overview th,.overview td{padding:6px 3px}
+.overview thead th{font-size:11px}.overview tbody th{white-space:normal;overflow-wrap:anywhere;min-width:65px}
+.overview tbody th{position:sticky;left:0;background:white}
 main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;gap:18px}
 .group+ .group{margin-left:0}nav{align-items:flex-start;flex-direction:column}
 .group span{width:62px}h1{font-size:25px}.meta,.brand{font-size:12px}table{font-size:11px}
@@ -67,10 +80,10 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
 <p>每项指标以所选基准为 1，相对值越小，消耗越少。基准为零时，其他配置显示原值。</p>
 <input id="cpu" type="radio" name="time" checked><input id="wall" type="radio" name="time">
 <input id="cs" type="radio" name="base"><input id="py" type="radio" name="base" checked>
-<nav>
+<nav id="overview">
 <div class="group"><span>时间指标</span><label for="cpu">CPU 时间</label><label for="wall">墙钟时间</label></div>
 <div class="group"><span>对比基准</span><label for="cs">C#</label><label for="py">Python</label></div>
-</nav><div class="grid">
+</nav>
 """;
     bool aggregate = index.ContainsKey("commit");
     if (aggregate) {
@@ -80,6 +93,7 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
     }
     html = html.Replace("</h1>", "</h1><p class='versions'><b>运行版本</b>　" + Escape(ReportVersions(index)) + "</p>");
     var cases = index.Get("cases");
+    html += AreaFilters(cases) + CaseOverview(cases) + "<div class='grid'>";
     for (int i = 0; i < cases.Length(); i++) html += CaseCard(cases.At(i), aggregate ? index.Get("rounds").AsLong().ToString() : "");
     return html + "</div><footer>时间按逻辑操作归一化。CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
         + " 刻度，任一轮低于 10 刻度时不换算。峰值为独立内存轮的进程 VmHWM，含运行时和输入。仅供复测，不用于排名。"

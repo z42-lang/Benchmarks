@@ -1,5 +1,6 @@
 {
   "id": "algorithm.insertion_sort", "version": 1, "track": "matched",
+  "title": "插入排序", "generator": "integers", "oracle": "sorted",
   "references": ["language/control-flow.md", "language/arrays.md"],
   "unit": "element",
   "setup": "准备 int32 输入与等长可复用输出数组。",

@@ -1,5 +1,6 @@
 {
   "id": "basic.positive_sum", "version": 1, "track": "matched",
+  "title": "正数分支求和", "generator": "integers", "oracle": "positive_sum",
   "references": ["language/control-flow.md", "language/operators.md"],
   "unit": "element",
   "setup": "准备 int32 序列，正数总和在 int32 范围内。",
