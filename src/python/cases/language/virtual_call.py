@@ -23,3 +23,17 @@ def virtual_call(objects):
     for i in range(len(objects)):
         x = objects[i].step(x)
     return x
+
+
+class VirtualCallCase:
+    def __init__(self, data):
+        self.objects = receivers(data)
+        self.size = len(self.objects)
+        self.output = None
+
+    def run_batch(self, count):
+        objects = self.objects
+        checksum = 0
+        for _ in range(count):
+            checksum += virtual_call(objects)
+        return checksum

@@ -9,3 +9,23 @@ def binary_search(values, queries, output):
             else:
                 hi = mid
         output[i] = lo
+
+
+class BinarySearchCase:
+    def __init__(self, data):
+        self.values = data["a"]
+        self.queries = data["q"]
+        self.size = len(self.queries)
+        self.output = [0] * self.size
+
+    def run_batch(self, count):
+        values = self.values
+        queries = self.queries
+        size = self.size
+        output = self.output
+        checksum = 0
+        for i in range(count):
+            binary_search(values, queries, output)
+            if size:
+                checksum += output[i % size]
+        return checksum
