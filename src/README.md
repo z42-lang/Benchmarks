@@ -23,7 +23,7 @@
 
 | generator | 输入 | 可用的 oracle |
 |---|---|---|
-| `integers` | 有正负数的整数数组 | `sum`、`positive_sum`、`prefix_sum`、`identity`、`sorted` |
+| `integers` | 有正负数的整数数组 | `sum`、`positive_sum`、`prefix_sum`、`identity`、`sorted`、`odd_count`、`max_subarray` |
 | `tags` | 0/1 标签数组 | `steps` |
 | `queries` | 有序表与查询序列 | `lower_bound` |
 

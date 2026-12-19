@@ -1,0 +1,14 @@
+{
+  "id": "language.foreach_sum", "version": 1, "track": "matched",
+  "title": "数组 foreach 求和", "generator": "integers", "oracle": "sum",
+  "references": ["language/control-flow.md", "language/arrays.md"],
+  "unit": "element",
+  "setup": "与索引求和使用相同的 int32 序列，所有前缀和在 int32 范围内。Python 使用 list。",
+  "kernel": "使用 foreach（Python 为 for-in）遍历元素并逐项累加，禁止内置求和。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"dataset": "integers/v1/mixed.json", "expected": 7},
+    {"input": [-5, -1, 0], "expected": -6},
+    {"input": [2147483647, -2147483648], "expected": -1}
+  ]
+}

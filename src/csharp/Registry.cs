@@ -14,6 +14,10 @@ static class Registry
         "language.direct_call" => new DirectCallCase(input),
         "stdlib.list_index" => new ListIndexCase(input),
         "algorithm.insertion_sort" => new InsertionSortCase(input),
+        "basic.odd_count" => new OddCountCase(input),
+        "language.foreach_sum" => new ForeachSumCase(input),
+        "stdlib.list_foreach" => new ListForeachCase(input),
+        "algorithm.max_subarray" => new MaxSubarrayCase(input),
         _ => throw new ArgumentException(id)
     };
 }

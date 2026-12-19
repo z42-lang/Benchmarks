@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: '23 */6 * * *'
+    - cron: '23 */3 * * *'
 
 # Serialize the entire restore → measure → publish cycle on main.
 concurrency:
@@ -24,7 +24,7 @@ jobs:
       (github.event_name != 'schedule' ||
        (github.repository == 'z42-lang/benchmarks' && github.ref == 'refs/heads/main' && vars.BENCHMARK_PAGES != 'false'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     outputs:
       publish: ${{ steps.pages.outputs.publish }}
     steps:

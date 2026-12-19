@@ -1,0 +1,14 @@
+{
+  "id": "stdlib.list_foreach", "version": 1, "track": "library",
+  "title": "列表 foreach 求和", "generator": "integers", "oracle": "sum",
+  "references": ["stdlib/core.List.md", "language/control-flow.md"],
+  "unit": "element",
+  "setup": "计时前逐项追加到标准库列表，所有前缀和在 int32 范围内。Python 的数组和列表均为 list。",
+  "kernel": "按插入顺序用 foreach（Python 为 for-in）遍历列表并逐项累加，禁止内置求和。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"dataset": "integers/v1/mixed.json", "expected": 7},
+    {"input": [-5, -1, 0], "expected": -6},
+    {"input": [2147483647, -2147483648], "expected": -1}
+  ]
+}
