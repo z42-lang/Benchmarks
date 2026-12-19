@@ -14,6 +14,10 @@
     {"case": "basic.prefix_sum", "elements": 1024, "iterations": 262144, "warmup": 32},
     {"case": "language.direct_call", "elements": 4096, "iterations": 81920, "warmup": 32},
     {"case": "stdlib.list_index", "elements": 8192, "iterations": 24576, "warmup": 32},
-    {"case": "algorithm.insertion_sort", "elements": 64, "iterations": 196608, "warmup": 32}
+    {"case": "algorithm.insertion_sort", "elements": 64, "iterations": 196608, "warmup": 32},
+    {"case": "basic.odd_count", "elements": 8192, "iterations": 32768, "warmup": 32},
+    {"case": "language.foreach_sum", "elements": 8192, "iterations": 32768, "warmup": 32},
+    {"case": "stdlib.list_foreach", "elements": 8192, "iterations": 24576, "warmup": 32},
+    {"case": "algorithm.max_subarray", "elements": 8192, "iterations": 16384, "warmup": 32}
   ]
 }

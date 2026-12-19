@@ -50,6 +50,26 @@ JsonValue Oracle(JsonValue spec, JsonValue data) {
     CheckInts(data, id);
     if (rule == "identity") return data;
     if (rule == "sorted") return SortedAnswer(data);
+    if (rule == "odd_count") {
+        long odd = 0;
+        for (int i = 0; i < data.Length(); i++) {
+            if (data.At(i).AsLong() % 2 != 0) odd++;
+        }
+        return JsonValue.OfLong(odd);
+    }
+    if (rule == "max_subarray") {
+        // Check the reset-on-negative kernel via differences of long prefixes.
+        long running = 0;
+        long minimum = 0;
+        long best = 0;
+        for (int i = 0; i < data.Length(); i++) {
+            running += data.At(i).AsLong();
+            if (running < minimum) minimum = running;
+            if (running - minimum > best) best = running - minimum;
+        }
+        Require(best <= 2147483647, id + " int32 subarray overflow");
+        return JsonValue.OfLong(best);
+    }
     bool tags = rule == "steps";
     bool prefix = rule == "prefix_sum";
     bool positive = rule == "positive_sum";

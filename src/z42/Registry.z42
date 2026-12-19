@@ -12,6 +12,10 @@ Workload Prepare(string id, JsonValue input) {
     if (id == "language.direct_call") return new DirectCallCase(input);
     if (id == "stdlib.list_index") return new ListIndexCase(input);
     if (id == "algorithm.insertion_sort") return new InsertionSortCase(input);
+    if (id == "basic.odd_count") return new OddCountCase(input);
+    if (id == "language.foreach_sum") return new ForeachSumCase(input);
+    if (id == "stdlib.list_foreach") return new ListForeachCase(input);
+    if (id == "algorithm.max_subarray") return new MaxSubarrayCase(input);
     throw new ArgumentException(id);
 }
 
