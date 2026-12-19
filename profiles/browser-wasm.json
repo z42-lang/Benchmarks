@@ -1,0 +1,5 @@
+{
+  "dotnet_sdk": "dotnet-sdk-11.0.101",
+  "iteration_divisor": 32,
+  "divisors": {"algorithm.binary_search": 8}
+}

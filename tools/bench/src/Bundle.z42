@@ -1,0 +1,49 @@
+namespace Bench;
+using Std.IO;
+using Std.Json;
+
+// Reports share catalog validation. The bundle type owns optional files and
+// any additional checks needed before publishing them.
+bool HasHistory(JsonValue target) {
+    var kind = target.Get("report").AsString();
+    Require(kind == "desktop-history" || kind == "browser-wall", "unknown report type " + kind);
+    return kind == "desktop-history";
+}
+
+string[] BundleFiles(JsonValue target) {
+    if (!HasHistory(target)) return ["report.html", "summary.json"];
+    return ["report.html", "history.html", "history.json", "stability.html", "summary.json", "report.md"];
+}
+
+void ValidateBundle(JsonValue target, JsonValue data, string src, string revision) {
+    var id = target.Get("id").AsString();
+    foreach (var name in BundleFiles(target)) {
+        Require(File.ReadAllText(src + name).Trim() != "", "empty " + name);
+    }
+    if (!HasHistory(target)) {
+        CheckBrowserReport(data);
+        return;
+    }
+    var archive = JsonValue.Parse(File.ReadAllText(src + "history.json"));
+    Require(archive.Get("target").AsString() == id && archive.Get("format").AsLong() == 1, "wrong history target or format");
+    var entries = archive.Get("entries");
+    Require(entries.IsArray() && entries.Length() > 0, "empty version history");
+    var latest = entries.At(entries.Length() - 1);
+    foreach (var key in ["commit", "z42_sha256", "started_ms"]) SameField(latest, data, key, id);
+    var html = File.ReadAllText(src + "report.html");
+    Require(html.Contains(revision) && html.Contains("history.html") && html.Contains("stability.html"), "invalid report " + id);
+}
+
+void PublishBundle(JsonValue target, string src, string dest, string root) {
+    foreach (var name in BundleFiles(target)) {
+        var text = File.ReadAllText(src + name);
+        if (name == "report.html" && !HasHistory(target)) {
+            text = BrowserHtml(JsonValue.Parse(File.ReadAllText(src + "summary.json")));
+        }
+        bool report = name == "report.html";
+        File.WriteAllTextAtomic(dest + name, report ? PlatformNav(text, "../../index.html") : text);
+        if (target.Get("id").AsString() == "linux-x64") {
+            File.WriteAllTextAtomic(root + name, report ? PlatformNav(text, "index.html") : text);
+        }
+    }
+}

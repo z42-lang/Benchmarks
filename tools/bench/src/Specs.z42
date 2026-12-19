@@ -12,7 +12,7 @@ JsonValue LoadSpec(string id) {
 }
 
 void ListCases() {
-    var cases = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json")).Get("cases");
+    var cases = CaseCatalog();
     for (int i = 0; i < cases.Length(); i++) {
         var id = cases.At(i).Get("case").AsString();
         var spec = LoadSpec(id);
@@ -24,6 +24,7 @@ void Check(bool gaps) {
     CheckVariants();
     CheckRelative();
     CheckNavigation();
+    CheckBrowserContract();
     CheckVersionHistory();
     var pages = new HashSet<string>();
     var linked = new HashSet<string>();
@@ -67,7 +68,7 @@ void Check(bool gaps) {
         }
     }
     Require(ids.Count > 0, "no case specifications found");
-    var selected = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json")).Get("cases");
+    var selected = CaseCatalog();
     Require(selected.IsArray() && selected.Length() > 0, "empty smoke profile");
     var seen = new HashSet<string>();
     for (int i = 0; i < selected.Length(); i++) {

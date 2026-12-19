@@ -3,26 +3,6 @@ using Std.IO;
 using Std.Json;
 using Std.Crypto;
 
-string Installed(JsonValue packages, string id) {
-    for (int i = 0; i < packages.Length(); i++) {
-        var item = packages.At(i);
-        if (item.Get("id").AsString() != id) continue;
-        var root = "artifacts/toolchains/" + Digest(item);
-        Require(Directory.Exists(root), "run fetch " + id + " first");
-        Probe(item, root);
-        return root + "/" + item.Get("entry").AsString();
-    }
-    Require(false, "unknown package " + id);
-    return "";
-}
-
-Process Dotnet(string path) {
-    var home = Environment.GetCurrentDirectory() + "/artifacts/dotnet-home";
-    return new Process(path).Env("HOME", home).Env("DOTNET_CLI_HOME", home)
-        .Env("DOTNET_NOLOGO", "1").Env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
-        .Env("DOTNET_ROLL_FORWARD", "Disable").Timeout(120000);
-}
-
 JsonValue BuildCandidates(JsonValue plan, string dir) {
     var packages = ReadLock();
     if (plan.Get("z42").AsString() == "z42-nightly") {
@@ -36,13 +16,11 @@ JsonValue BuildCandidates(JsonValue plan, string dir) {
         var path = Installed(packages, plan.Get(key).AsString());
         paths.Set(key, JsonValue.OfString(path));
     }
-    var z = new Process(paths.Get("z42").AsString()).Arg("build").Arg("src/z42")
-        .Arg("--release").Timeout(120000).Run();
+    var z = BuildZ42(paths.Get("z42").AsString()).Run();
     File.WriteAllText(dir + "build-z42.log", z.Stdout + z.Stderr);
     z.EnsureSuccess();
     paths.Set("framework", JsonValue.OfString(plan.Get("dotnet").AsString().Replace("dotnet-runtime-", "")));
-    var cs = Dotnet(paths.Get("dotnet_sdk").AsString()).Arg("build").Arg("src/csharp")
-        .Arg("-c").Arg("Release").Arg("-p:NuGetAudit=false").Arg("--disable-build-servers").Run();
+    var cs = BuildCSharp(paths.Get("dotnet_sdk").AsString(), "build").Run();
     File.WriteAllText(dir + "build-csharp.log", cs.Stdout + cs.Stderr);
     cs.EnsureSuccess();
     return paths;
@@ -52,35 +30,14 @@ Process Candidate(JsonValue paths, string language) {
     if (language == "z42-interp" || language == "z42-jit") {
         var sdk = Path.GetDirectoryName(paths.Get("z42").AsString());
         return new Process(sdk + "/bin/z42vm").Arg("--mode").Arg(language == "z42-interp" ? "interp" : "jit")
-            .Arg("src/z42/artifacts/release/dist/candidate.zpkg").Arg("--");
+            .Arg("artifacts/build/z42/candidate.zpkg").Arg("--");
     }
     if (language == "csharp") {
         return Dotnet(paths.Get("dotnet").AsString()).Arg("--fx-version").Arg(paths.Get("framework").AsString())
-            .Arg("src/csharp/bin/Release/net11.0/Candidate.dll");
+            .Arg("artifacts/build/csharp/bin/Candidate/release/Candidate.dll");
     }
     Require(language == "python", language);
     return new Process(paths.Get("python").AsString()).Arg("-IBS").Arg("src/python/main.py");
-}
-
-// Array kernels consume a rotating element per call, then emit the entire last
-// result outside the clock. Warmup and measurement each start at index zero.
-long BatchChecksum(JsonValue expected, long count) {
-    if (!expected.IsArray()) return expected.AsLong() * count;
-    int n = expected.Length();
-    if (n == 0) return 0;
-    long sum = 0;
-    for (int i = 0; i < n; i++) {
-        long times = count / n;
-        if (i < count % n) times++;
-        sum += times * expected.At(i).AsLong();
-    }
-    return sum;
-}
-
-bool Matches(JsonValue row, JsonValue expected, long size, long loops, long warmup) {
-    if (row.Get("ops").AsLong() != size * loops) return false;
-    if (row.Get("checksum").AsLong() != BatchChecksum(expected, loops) + BatchChecksum(expected, warmup)) return false;
-    return !expected.IsArray() || (row.ContainsKey("output") && JsonValue.Stringify(row.Get("output")) == JsonValue.Stringify(expected));
 }
 
 void Sample(JsonValue paths, string language, string dir, string file, string phase,
@@ -108,33 +65,22 @@ void Sample(JsonValue paths, string language, string dir, string file, string ph
 }
 
 void PrepareCase(JsonValue config, string root) {
-    var name = config.Get("case").AsString();
-    long size = config.Get("elements").AsLong();
-    long loops = config.Get("iterations").AsLong();
-    long warmup = config.Get("warmup").AsLong();
-    Require(size > 0 && size <= 1000000 && loops > 0 && loops <= 2147483647 / size && warmup >= 0 && warmup < 1000000, "bad workload");
-    var spec = LoadSpec(name);
-    var data = Workload(spec, (int)size);
-    Require(InputSize(spec, data) == size, name + " workload size");
-    var dir = root + name + "/";
+    var inputs = PrepareInputs(config);
+    var dir = root + config.Get("case").AsString() + "/";
     Directory.Create(dir);
-    foreach (var field in ["title", "version", "track", "unit"]) config.Set(field, spec.Get(field));
     var checks = JsonValue.OfArray();
-    var vectors = spec.Get("vectors");
+    var vectors = inputs.Get("checks");
     for (int i = 0; i < vectors.Length(); i++) {
         var vector = vectors.At(i);
-        var input = VectorInput(vector, name);
         var check = JsonValue.OfObject();
-        int length = InputSize(spec, input);
-        check.Set("elements", JsonValue.OfLong(length));
+        check.Set("elements", vector.Get("elements"));
         check.Set("expected", vector.Get("expected"));
         checks.Add(check);
-        File.WriteAllText(dir + "verify-" + i.ToString() + ".json", JsonValue.Stringify(input));
+        File.WriteAllText(dir + "verify-" + i.ToString() + ".json", JsonValue.Stringify(vector.Get("input")));
     }
     config.Set("checks", checks);
-    config.Set("expected", Oracle(spec, data));
-    File.WriteAllText(dir + "input.json", JsonValue.Stringify(data));
-    config.Set("input_sha256", JsonValue.OfString(Sha256.HashHex(File.ReadAllBytes(dir + "input.json"))));
+    config.Set("expected", inputs.Get("expected"));
+    File.WriteAllText(dir + "input.json", JsonValue.Stringify(inputs.Get("data")));
 }
 
 void Smoke(string selected) {
@@ -146,7 +92,7 @@ string RunSmoke(string selected, string candidate, int rotation) {
     var platform = new Process("uname").Arg("-sm").Run();
     platform.EnsureSuccess();
     Require(platform.Stdout.Trim() == "Linux x86_64", "smoke requires Linux x64");
-    var plan = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
+    var plan = PlatformPlan("linux-x64.smoke");
     if (candidate != "") plan.Set("z42", JsonValue.OfString(candidate));
     plan.Set("rotation", JsonValue.OfLong(rotation));
     var all = plan.Get("cases");

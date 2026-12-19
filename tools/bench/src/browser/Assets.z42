@@ -1,0 +1,45 @@
+namespace Bench;
+using Std.IO;
+using Std.Json;
+
+// The browser bridge receives a closed set of files. Local paths stay in
+// the Node host; only the virtual names and Python source cross into Chromium.
+void BrowserAssets(string variant, string runtime) {
+    var project = variant == "z42-interp" ? "z42" : variant;
+    var adapter = "src/" + project + "/platforms/browser/";
+    var assets = JsonValue.OfObject();
+    var files = JsonValue.OfObject();
+    var sources = JsonValue.OfObject();
+    files.Set("adapter.mjs", JsonValue.OfString(adapter + "adapter.mjs"));
+    if (project == "z42") {
+        var libs = runtime + "/libs/";
+        foreach (var name in Directory.EnumerateRecursive(libs)) {
+            if (name.EndsWith(".zpkg")) files.Set(name, JsonValue.OfString(libs + name));
+        }
+        foreach (var name in ["z42.js", "z42.wasm"]) {
+            files.Set(name, JsonValue.OfString(runtime + "/pkg-web/" + name));
+        }
+        files.Set("candidate.zpkg", JsonValue.OfString("artifacts/build/z42/candidate.zpkg"));
+    } else if (project == "python") {
+        var dir = BrowserHost() + "node_modules/pyodide/";
+        foreach (var name in ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "pyodide-lock.json", "python_stdlib.zip"]) {
+            files.Set(name, JsonValue.OfString(dir + name));
+        }
+        foreach (var name in ["registry.py", "runner.py"]) {
+            sources.Set(name, JsonValue.OfString("src/python/" + name));
+        }
+        foreach (var name in Directory.EnumerateRecursive("src/python/cases")) {
+            if (name.EndsWith(".py")) sources.Set("cases/" + name, JsonValue.OfString("src/python/cases/" + name));
+        }
+        sources.Set("entry", JsonValue.OfString(adapter + "entry.py"));
+    } else {
+        Require(project == "csharp", "unknown browser project " + project);
+        var dir = "artifacts/build/csharp/browser-wasm/publish/Candidate/release/wwwroot/_framework/";
+        foreach (var name in Directory.EnumerateRecursive(dir)) {
+            if (!name.Contains("/")) files.Set(name, JsonValue.OfString(dir + name));
+        }
+    }
+    assets.Set("files", files);
+    assets.Set("sources", sources);
+    File.WriteAllTextAtomic(BrowserHost() + variant + ".json", JsonValue.StringifyPretty(assets));
+}

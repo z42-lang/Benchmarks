@@ -10,14 +10,18 @@
 
 其他引擎、AOT、PyPy、原生扩展加速均登记独立变体。语言工程不负责计算跨语言比值。
 
+桌面和浏览器共用三种语言的注册表及用例。各工程的 `platforms/browser/` 只负责浏览器适配。C# 使用同一个 [Candidate.csproj](csharp/Candidate.csproj)，发布时通过 `-r browser-wasm` 切换 SDK 和入口。C# 与 Python 在两个平台分别复用各自的 Runner，只有 Linux 读取 procfs。
+
+[Z42 控制器](../tools/bench/src/browser/) 生成运行时资源清单，[浏览器宿主](../tools/bench/platforms/browser/) 按清单加载适配器。每个适配器导出 `load`，返回版本和统一的 `measure(id, json, loops, warmup)` 函数。详见[平台说明](../docs/platforms.md)。
+
 ## 新增用例
 
 以 [algorithm.binary_search](assets/spec/cases/algorithm/binary_search.json) 为例，三种语言都采用相同的分工。
 
-1. 在 `assets/spec/cases/<领域>/` 新建规格，填写 `title`、`generator`、`oracle`、操作单位及校验向量。在 [目标配置](../profiles/linux-x64.smoke.json) 登记 ID 和工作量。报告按 ID 首段自动分组，标题来自规格。
+1. 在 `assets/spec/cases/<领域>/` 新建规格，填写 `title`、`generator`、`oracle`、操作单位及校验向量。在 [共享用例清单](../profiles/cases.json) 登记 ID 和工作量。报告按 ID 首段自动分组，标题来自规格。
 2. 在各语言的 `cases/<领域>/` 中放置算法和对应的用例类。构造时解析输入、准备可复用缓冲区，声明单次操作数。二分查找按查询数计量。规范要求计时的分配（如每次追加前新建列表）仍放在算法内部。
 3. 在各语言的 `Registry.z42`、`Registry.cs` 和 `registry.py` 中登记 ID 与构造函数。入口只处理命令行与 JSON，Runner 负责预热、计时、采样与结果封装。新增用例无需修改这两层。
-4. 在仓库根目录运行 `z42 run tools/bench -- check` 和 `z42 run tools/bench -- smoke algorithm.binary_search`，把命令中的 ID 换成新用例。
+4. 在仓库根目录运行 `z42 run tools/bench --release -- check` 和 `z42 run tools/bench --release -- smoke algorithm.binary_search`，把命令中的 ID 换成新用例。
 
 ### 复用输入和答案
 
@@ -27,7 +31,7 @@
 | `tags` | 0/1 标签数组 | `steps` |
 | `queries` | 有序表与查询序列 | `lower_bound` |
 
-已有规则可直接复用。需要新行为时，在 [Workload.z42](../tools/bench/src/Workload.z42) 添加生成和计数逻辑，在 [Oracle.z42](../tools/bench/src/Oracle.z42) 实现独立验算。语义或计量口径改变时递增规格版本。用 `z42 run tools/bench -- cases` 确认配置。
+已有规则可直接复用。需要新行为时，在 [Workload.z42](../tools/bench/src/Workload.z42) 添加生成和计数逻辑，在 [Oracle.z42](../tools/bench/src/Oracle.z42) 实现独立验算。语义或计量口径改变时递增规格版本。用 `z42 run tools/bench --release -- cases` 确认配置。
 
 ### 批次约定
 

@@ -1,12 +1,5 @@
 using System.Diagnostics;
 
-interface IWorkload
-{
-    int Size { get; }
-    long RunBatch(int count);
-    object? Output => null;
-}
-
 static class Runner
 {
     static long CpuTicks()
@@ -19,10 +12,12 @@ static class Runner
     public static object Measure(IWorkload workload, int loops, int warmup)
     {
         long checksum = workload.RunBatch(warmup);
-        long before = CpuTicks();
+        long before = OperatingSystem.IsBrowser() ? 0 : CpuTicks();
         long start = Stopwatch.GetTimestamp();
         checksum += workload.RunBatch(loops);
         long elapsed = (long)Stopwatch.GetElapsedTime(start).TotalNanoseconds;
+        if (OperatingSystem.IsBrowser())
+            return new { checksum, output = workload.Output, ops = workload.Size * loops, wall_ns = elapsed };
         long cpu = CpuTicks() - before;
         var peak = File.ReadLines("/proc/self/status").First(line => line.StartsWith("VmHWM:"));
         return new {

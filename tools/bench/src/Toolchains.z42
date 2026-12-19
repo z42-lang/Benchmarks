@@ -33,10 +33,7 @@ JsonValue ReadLock() {
     return packages;
 }
 
-void Fetch(JsonValue item) {
-    var url = item.Get("url").AsString();
-    bool use512 = item.ContainsKey("sha512");
-    var hash = Digest(item);
+string FetchArchive(string url, string hash, bool use512) {
     var root = "artifacts/toolchains/" + hash;
     var archive = root + ".tar.gz";
     Directory.Create("artifacts/toolchains");
@@ -58,6 +55,11 @@ void Fetch(JsonValue item) {
         new Process("tar").Arg("-xzf").Arg(archive).Arg("-C").Arg(stage).Run().EnsureSuccess();
         File.Move(stage, root);
     }
+    return root;
+}
+
+void Fetch(JsonValue item) {
+    var root = FetchArchive(item.Get("url").AsString(), Digest(item), item.ContainsKey("sha512"));
     Probe(item, root);
 }
 
