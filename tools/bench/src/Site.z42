@@ -23,10 +23,11 @@ main{width:min(90%,940px);margin:8vh auto}h1{font-size:clamp(30px,5vw,48px);marg
 b,a{color:#09675c}code{overflow-wrap:anywhere}p,small{color:#496077}
 article{background:white;border:1px solid #d9e2eb;border-left:5px solid #118173;border-radius:12px;padding:1.4em;margin:1.5em 0}
 h2{margin:0}a{display:inline-block;margin:4px 16px 4px 0;text-underline-offset:4px}
-</style></head><body><main><b>z42 / Benchmarks</b><h1>平台报告</h1>
+</style></head><body><main><b>z42 / Benchmarks</b> · {{repository}}<h1>平台报告</h1>
 <p>各平台独立测量。请在同一平台内比较语言的 CPU 和内存消耗。</p>
 <small>提交 <code>
 """;
+    html = html.Replace("{{repository}}", RepositoryLink());
     html += Escape(revision) + "</code></small>";
     for (int i = 0; i < targets.Length(); i++) {
         var entry = targets.At(i);

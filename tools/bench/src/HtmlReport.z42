@@ -1,6 +1,10 @@
 namespace Bench;
 using Std.Json;
 
+string RepositoryLink() {
+    return "<a href='https://github.com/z42-lang/benchmarks' target='_blank' rel='noopener noreferrer' style='color:#09675c;font-size:13px;white-space:nowrap;text-underline-offset:3px'>GitHub 仓库 ↗</a>";
+}
+
 // The complete stylesheet travels with the report. Native radio buttons and
 // disclosure elements keep local files interactive even with scripts disabled.
 string HtmlReport(JsonValue index) {
@@ -15,7 +19,7 @@ string HtmlReport(JsonValue index) {
 body{margin:0;background:#f1f4f8;color:#192a42;font:14px/1.5 Arial,'Noto Sans CJK SC',sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:1380px;margin:auto;padding:28px 32px}
 header,nav{display:flex;align-items:center}
-header{justify-content:space-between}
+header{justify-content:space-between;flex-wrap:wrap;gap:8px}
 .brand{font-weight:700;color:#125d55;font-size:16px;letter-spacing:.4px}
 .brand b{display:inline-block;background:#11695e;color:white;padding:3px 8px;border-radius:7px;margin-right:9px}
 .meta,footer,code,summary{color:#53647c}
@@ -75,7 +79,7 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
 }
 @media print{body{background:white}article{break-inside:avoid}main{padding:0}summary{display:none}}
 </style></head><body><main>
-<header><div class="brand"><b>z42</b>Benchmarks</div><div class="meta">Linux x64 · 单轮冒烟测试</div></header>
+<header><div class="brand"><b>z42</b>Benchmarks · {{repository}}</div><div class="meta">Linux x64 · 单轮冒烟测试</div></header>
 <h1>跨语言性能对比</h1>
 <p>每项指标以所选基准为 1，相对值越小，消耗越少。基准为零时，其他配置显示原值。</p>
 <input id="cpu" type="radio" name="time" checked><input id="wall" type="radio" name="time">
@@ -85,6 +89,7 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
 <div class="group"><span>对比基准</span><label for="cs">C#</label><label for="py">Python</label></div>
 </nav>
 """;
+    html = html.Replace("{{repository}}", RepositoryLink());
     bool aggregate = index.ContainsKey("commit");
     if (aggregate) {
         html = html.Replace("单轮冒烟测试", index.Get("rounds").AsLong().ToString() + "轮中位数").Replace("<h1>跨语言性能对比</h1>",
