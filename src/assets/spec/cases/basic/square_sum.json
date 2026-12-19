@@ -1,0 +1,15 @@
+{
+  "id": "basic.square_sum", "version": 1, "track": "matched",
+  "title": "整数平方和", "generator": "integers", "oracle": "square_sum",
+  "references": ["language/operators.md", "language/types.md"],
+  "unit": "element",
+  "setup": "准备 int32 数组，所有元素的平方和不超过 int32 上限。",
+  "kernel": "按索引逐项读取 x，累加 x 乘以 x，返回总和。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"dataset": "integers/v1/mixed.json", "expected": 33},
+    {"input": [-3, 3, -3, 0], "expected": 27},
+    {"input": [0], "expected": 0},
+    {"input": [-46340], "expected": 2147395600}
+  ]
+}

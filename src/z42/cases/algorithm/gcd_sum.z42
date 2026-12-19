@@ -1,0 +1,37 @@
+namespace Candidate;
+using Std.Json;
+
+int GcdSum(int[] values) {
+    int total = 0;
+    for (int i = 0; i < values.Length; i++) {
+        int a = 60;
+        int b = values[i];
+        if (b < 0) b = -b;
+        while (b != 0) {
+            int remainder = a % b;
+            a = b;
+            b = remainder;
+        }
+        total += a;
+    }
+    return total;
+}
+
+public class GcdSumCase : Workload {
+    private int[] values;
+
+    public GcdSumCase(JsonValue input) {
+        values = Integers(input);
+    }
+
+    public override int Size() { return values.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            checksum += GcdSum(data);
+        }
+        return checksum;
+    }
+}

@@ -16,6 +16,10 @@ Workload Prepare(string id, JsonValue input) {
     if (id == "language.foreach_sum") return new ForeachSumCase(input);
     if (id == "stdlib.list_foreach") return new ListForeachCase(input);
     if (id == "algorithm.max_subarray") return new MaxSubarrayCase(input);
+    if (id == "basic.square_sum") return new SquareSumCase(input);
+    if (id == "language.interface_call") return new InterfaceCallCase(input);
+    if (id == "stdlib.dictionary_lookup") return new DictionaryLookupCase(input);
+    if (id == "algorithm.gcd_sum") return new GcdSumCase(input);
     throw new ArgumentException(id);
 }
 

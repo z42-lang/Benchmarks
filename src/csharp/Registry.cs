@@ -18,6 +18,10 @@ static class Registry
         "language.foreach_sum" => new ForeachSumCase(input),
         "stdlib.list_foreach" => new ListForeachCase(input),
         "algorithm.max_subarray" => new MaxSubarrayCase(input),
+        "basic.square_sum" => new SquareSumCase(input),
+        "language.interface_call" => new InterfaceCallCase(input),
+        "stdlib.dictionary_lookup" => new DictionaryLookupCase(input),
+        "algorithm.gcd_sum" => new GcdSumCase(input),
         _ => throw new ArgumentException(id)
     };
 }

@@ -50,6 +50,7 @@ JsonValue Oracle(JsonValue spec, JsonValue data) {
     CheckInts(data, id);
     if (rule == "identity") return data;
     if (rule == "sorted") return SortedAnswer(data);
+    if (rule == "square_sum" || rule == "gcd_sum") return ArithmeticAnswer(rule, data);
     if (rule == "odd_count") {
         long odd = 0;
         for (int i = 0; i < data.Length(); i++) {
@@ -88,4 +89,22 @@ JsonValue Oracle(JsonValue spec, JsonValue data) {
         if (prefix) sums.Add(JsonValue.OfLong(total));
     }
     return prefix ? sums : JsonValue.OfLong(total);
+}
+
+// Validate products in int64. Check Euclid independently by testing divisors.
+JsonValue ArithmeticAnswer(string rule, JsonValue data) {
+    long total = 0;
+    for (int i = 0; i < data.Length(); i++) {
+        long x = data.At(i).AsLong();
+        if (rule == "square_sum") {
+            total += x * x;
+        } else {
+            Require(x != -2147483648, "gcd_sum absolute value overflow");
+            long divisor = 60;
+            while (60 % divisor != 0 || x % divisor != 0) divisor--;
+            total += divisor;
+        }
+        Require(total <= 2147483647, rule + " int32 result overflow");
+    }
+    return JsonValue.OfLong(total);
 }

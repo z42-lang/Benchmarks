@@ -1,0 +1,30 @@
+namespace Candidate;
+using Std.Json;
+
+int SquareSum(int[] values) {
+    int total = 0;
+    for (int i = 0; i < values.Length; i++) {
+        int x = values[i];
+        total += x * x;
+    }
+    return total;
+}
+
+public class SquareSumCase : Workload {
+    private int[] values;
+
+    public SquareSumCase(JsonValue input) {
+        values = Integers(input);
+    }
+
+    public override int Size() { return values.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            checksum += SquareSum(data);
+        }
+        return checksum;
+    }
+}

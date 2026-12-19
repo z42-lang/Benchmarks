@@ -1,0 +1,32 @@
+namespace Candidate;
+using Std.Json;
+using Std.Collections;
+
+int DictionaryLookup(int[] values, Dictionary<int, int> squares) {
+    int total = 0;
+    for (int i = 0; i < values.Length; i++) total += squares[values[i]];
+    return total;
+}
+
+public class DictionaryLookupCase : Workload {
+    private int[] values;
+    private Dictionary<int, int> squares;
+
+    public DictionaryLookupCase(JsonValue input) {
+        values = Integers(input);
+        squares = new Dictionary<int, int>();
+        foreach (var x in values) squares[x] = x * x;
+    }
+
+    public override int Size() { return values.Length; }
+
+    public override long RunBatch(int count) {
+        var data = values;
+        var lookup = squares;
+        long checksum = 0;
+        for (int i = 0; i < count; i++) {
+            checksum += DictionaryLookup(data, lookup);
+        }
+        return checksum;
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "algorithm.gcd_sum", "version": 1, "track": "matched",
+  "title": "欧几里得算法求和", "generator": "integers", "oracle": "gcd_sum",
+  "references": ["language/control-flow.md", "language/operators.md"],
+  "unit": "element",
+  "setup": "准备 int32 序列，排除无法取正值的 int32 最小值，总和在 int32 范围内。",
+  "kernel": "逐项令 a=60、b=元素的绝对值，反复用 b 和 a%b 更新 a 和 b，直到 b 为零。累加每项的最大公约数。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"dataset": "integers/v1/mixed.json", "expected": 69},
+    {"input": [0, 60, -120], "expected": 180},
+    {"input": [-18, 25, 7], "expected": 12},
+    {"input": [2147483647, -2147483647], "expected": 2}
+  ]
+}
