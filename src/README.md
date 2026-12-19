@@ -27,11 +27,17 @@
 
 | generator | 输入 | 可用的 oracle |
 |---|---|---|
-| `integers` | 有正负数的整数数组 | `sum`、`positive_sum`、`prefix_sum`、`identity`、`sorted`、`odd_count`、`max_subarray` |
+| `integers` | 有正负数的整数数组 | `sum`、`positive_sum`、`prefix_sum`、`identity`、`sorted`、`odd_count`、`max_subarray`、`square_sum`、`gcd_sum` |
 | `tags` | 0/1 标签数组 | `steps` |
 | `queries` | 有序表与查询序列 | `lower_bound` |
 
 已有规则可直接复用。需要新行为时，在 [Workload.z42](../tools/bench/src/Workload.z42) 添加生成和计数逻辑，在 [Oracle.z42](../tools/bench/src/Oracle.z42) 实现独立验算。语义或计量口径改变时递增规格版本。用 `z42 run tools/bench --release -- cases` 确认配置。
+
+### 可配对观察的用例
+
+- `basic.square_sum` 与 `stdlib.dictionary_lookup` 使用同一整数序列和平方和答案。后者在计时前建表，所有查询命中。两个用例的批次长度不同，比较时使用每元素耗时。
+- `language.interface_call` 与 `language.virtual_call` 使用同一标签序列，接口调用增加批次重复次数以提高计时精度。Z42、C# 分别通过接口和基类引用调用，Python 两项复用同一个动态调用实现。
+- `algorithm.gcd_sum` 对每个元素与 60 求最大公约数。计时使用欧几里得算法，验算枚举公约数，零元素贡献 60。
 
 ### 批次约定
 

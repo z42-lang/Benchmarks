@@ -1,0 +1,15 @@
+{
+  "id": "stdlib.dictionary_lookup", "version": 1, "track": "library",
+  "title": "字典查表求平方和", "generator": "integers", "oracle": "square_sum",
+  "references": ["stdlib/core.Dictionary.md"],
+  "unit": "element",
+  "setup": "计时前建立 int32 到平方值的标准库字典，重复键覆盖，所有查询命中，总和不超过 int32 上限。",
+  "kernel": "按输入顺序逐项用键读取平方值并累加，重复键逐次计入。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"dataset": "integers/v1/mixed.json", "expected": 33},
+    {"input": [-3, 3, -3, 0], "expected": 27},
+    {"input": [0], "expected": 0},
+    {"input": [-46340], "expected": 2147395600}
+  ]
+}

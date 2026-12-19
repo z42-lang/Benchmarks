@@ -12,5 +12,9 @@
   {"case": "basic.odd_count", "elements": 8192, "iterations": 32768, "warmup": 32},
   {"case": "language.foreach_sum", "elements": 8192, "iterations": 32768, "warmup": 32},
   {"case": "stdlib.list_foreach", "elements": 8192, "iterations": 24576, "warmup": 32},
-  {"case": "algorithm.max_subarray", "elements": 8192, "iterations": 16384, "warmup": 32}
+  {"case": "algorithm.max_subarray", "elements": 8192, "iterations": 16384, "warmup": 32},
+  {"case": "basic.square_sum", "elements": 8192, "iterations": 32768, "warmup": 32},
+  {"case": "language.interface_call", "elements": 4096, "iterations": 16384, "warmup": 32},
+  {"case": "stdlib.dictionary_lookup", "elements": 8192, "iterations": 4096, "warmup": 32},
+  {"case": "algorithm.gcd_sum", "elements": 4096, "iterations": 8192, "warmup": 32}
 ]

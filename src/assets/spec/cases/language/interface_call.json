@@ -1,0 +1,15 @@
+{
+  "id": "language.interface_call", "version": 1, "track": "matched",
+  "title": "接口方法调用", "generator": "tags", "oracle": "steps",
+  "references": ["language/interfaces.md", "language/dispatch.md"],
+  "unit": "call",
+  "setup": "按 0/1 标签预建两个实现的接口引用序列，与虚方法调用共用输入和工作量。Python 复用同一动态方法调用。",
+  "kernel": "从零开始按索引调用 Step(x)，两种实现分别返回 x+1 和 x-1。逐次更新 x，不在循环内判断标签。",
+  "vectors": [
+    {"input": [], "expected": 0},
+    {"input": [1, 1, 0], "expected": -1},
+    {"input": [0, 1, 0], "expected": 1},
+    {"input": [1, 0, 1, 0], "expected": 0},
+    {"input": [0, 0, 0], "expected": 3}
+  ]
+}
