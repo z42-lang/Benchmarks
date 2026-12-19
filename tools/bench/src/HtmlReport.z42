@@ -51,6 +51,8 @@ article{background:#fff;border:1px solid #dce3ec;border-radius:14px;padding:18px
 h2{font-size:19px;margin:0}
 small{background:#edf2f7;border-radius:5px;padding:3px 8px;color:#445975}
 code{font:12px/1.5 monospace;overflow-wrap:anywhere}
+section .metric:only-child{grid-column:1/-1}
+article .scroll table{white-space:nowrap}
 section{gap:22px;margin:15px 0 12px}
 h3{font-size:13px;margin:0 0 7px;color:#455971}
 .measurement{display:grid;grid-template-columns:60px minmax(24px,1fr) 60px 66px;align-items:center;gap:6px;min-height:32px;font-size:13px}
@@ -79,28 +81,40 @@ main{padding:17px 12px}article{padding:15px}section{grid-template-columns:1fr;ga
 }
 @media print{body{background:white}article{break-inside:avoid}main{padding:0}summary{display:none}}
 </style></head><body><main>
-<header><div class="brand"><b>z42</b>Benchmarks · {{repository}}</div><div class="meta">Linux x64 · 单轮冒烟测试</div></header>
+<header><div class="brand"><b>z42</b>Benchmarks · {{repository}}</div><div class="meta">{{platform}} · {{rounds}}</div></header>
 <h1>跨语言性能对比</h1>
+<p class="versions"><b>运行版本</b>　{{versions}}</p>
+{{links}}
 <p>每项指标以所选基准为 1，相对值越小，消耗越少。基准为零时，其他配置显示原值。</p>
-<input id="cpu" type="radio" name="time" checked><input id="wall" type="radio" name="time">
+{{time-inputs}}
 <input id="cs" type="radio" name="base"><input id="py" type="radio" name="base" checked>
 <nav id="overview">
-<div class="group"><span>时间指标</span><label for="cpu">CPU 时间</label><label for="wall">墙钟时间</label></div>
+<div class="group"><span>时间指标</span>{{time-options}}</div>
 <div class="group"><span>对比基准</span><label for="cs">C#</label><label for="py">Python</label></div>
 </nav>
 """;
-    html = html.Replace("{{repository}}", RepositoryLink());
+    bool browser = index.ContainsKey("browser");
     bool aggregate = index.ContainsKey("commit");
+    var rounds = aggregate ? index.Get("rounds").AsLong().ToString() : "";
+    var links = "";
     if (aggregate) {
-        html = html.Replace("单轮冒烟测试", index.Get("rounds").AsLong().ToString() + "轮中位数").Replace("<h1>跨语言性能对比</h1>",
-            "<h1>跨语言性能对比</h1><p>提交 <code>" + Escape(index.Get("commit").AsString())
-            + "</code> · <a href='history.html'>Z42 版本趋势</a> · <a href='stability.html'>运行稳定性</a></p>");
+        links = "<p>提交 <code>" + Escape(index.Get("commit").AsString()) + "</code> · "
+            + (browser ? "<a href='summary.json'>原始数据</a>" : "<a href='history.html'>Z42 版本趋势</a> · <a href='stability.html'>运行稳定性</a>") + "</p>";
     }
-    html = html.Replace("</h1>", "</h1><p class='versions'><b>运行版本</b>　" + Escape(ReportVersions(index)) + "</p>");
+    html = html.Replace("{{repository}}", RepositoryLink())
+        .Replace("{{platform}}", browser ? "Browser WebAssembly" : "Linux x64")
+        .Replace("{{rounds}}", aggregate ? rounds + "轮中位数" : "单轮冒烟测试")
+        .Replace("{{time-inputs}}", browser ? "" : "<input id='cpu' type='radio' name='time' checked><input id='wall' type='radio' name='time'>")
+        .Replace("{{time-options}}", browser ? "<b>墙钟时间</b>" : "<label for='cpu'>CPU 时间</label><label for='wall'>墙钟时间</label>")
+        .Replace("{{links}}", links)
+        .Replace("{{versions}}", Escape(ReportVersions(index)));
     var cases = index.Get("cases");
     html += AreaFilters(cases) + CaseOverview(cases) + "<div class='grid'>";
-    for (int i = 0; i < cases.Length(); i++) html += CaseCard(cases.At(i), aggregate ? index.Get("rounds").AsLong().ToString() : "");
-    return html + "</div><footer>时间按逻辑操作归一化。CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
+    for (int i = 0; i < cases.Length(); i++) html += CaseCard(cases.At(i), rounds);
+    html += "</div><footer>时间按逻辑操作归一化。";
+    if (browser) html += "浏览器仅报告墙钟时间，无法可靠分离进程 CPU 时间和峰值内存。展开用例可查看每轮总耗时。";
+    else html += "CPU 每秒 " + index.Get("ticks_per_second").AsLong().ToString()
         + " 刻度，任一轮低于 10 刻度时不换算。峰值为独立内存轮的进程 VmHWM，含运行时和输入。仅供复测，不用于排名。"
-        + (aggregate ? "" : "<br>运行 ID　" + Escape(index.Get("run").AsString())) + "</footer></main></body></html>";
+        + (aggregate ? "" : "<br>运行 ID　" + Escape(index.Get("run").AsString()));
+    return html + "</footer></main></body></html>";
 }

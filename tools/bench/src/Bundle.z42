@@ -38,7 +38,7 @@ void PublishBundle(JsonValue target, string src, string dest, string root) {
     foreach (var name in BundleFiles(target)) {
         var text = File.ReadAllText(src + name);
         if (name == "report.html" && !HasHistory(target)) {
-            text = BrowserHtml(JsonValue.Parse(File.ReadAllText(src + "summary.json")));
+            text = HtmlReport(JsonValue.Parse(File.ReadAllText(src + "summary.json")));
         }
         bool report = name == "report.html";
         File.WriteAllTextAtomic(dest + name, report ? PlatformNav(text, "../../index.html") : text);

@@ -11,7 +11,7 @@
 | linux-x64 | Z42 解释与 JIT、.NET、CPython 独立进程 | CPU、墙钟、峰值 RSS，提供 HTML、JSON、Markdown、Z42 历史和稳定性 |
 | browser-wasm | Chromium 内的 Z42 解释器、.NET Wasm、Pyodide 嵌入 CPython | 墙钟 ns/操作，提供 report.html 和含各轮原值的 summary.json |
 
-浏览器无法可靠分离进程 CPU 和峰值内存。Wasm 线性内存容量也不能当作 RSS。浏览器首版暂不提供历史和稳定性页。
+浏览器无法可靠分离进程 CPU 和峰值内存。Wasm 线性内存容量也不能当作 RSS。两个平台共用概览、基准切换、用例卡片和原始读数。浏览器概览并排列出三种语言的墙钟时间比值，展开卡片可查每轮总耗时。浏览器暂不提供历史和稳定性页。
 
 ## 本地复现
 

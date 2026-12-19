@@ -77,12 +77,16 @@ string OverviewValue(JsonValue metrics, string lang, string key, string style) {
 }
 
 string CaseOverview(JsonValue cases) {
-    var modes = MetricKeys(cases.At(0).Get("metrics"));
+    var first = cases.At(0).Get("metrics");
+    var modes = MetricKeys(first);
+    bool cpu = first.Get(modes[0]).ContainsKey("cpu_ns_per_op");
+    bool memory = first.Get(modes[0]).ContainsKey("peak_mib");
     var html = "<details class='overview' open><summary>用例概览 · 相对值</summary><div class='scroll'><table><thead><tr><th scope=col>用例</th>";
     foreach (var lang in modes) {
-        if (PackageKey(lang) != "z42") continue;
-        html += "<th scope=col>" + Label(lang) + "<br><span class=cpu>CPU</span><span class=wall>墙钟</span></th>"
-            + "<th scope=col>" + Label(lang) + "<br>峰值内存</th>";
+        if (memory && PackageKey(lang) != "z42") continue;
+        html += "<th scope=col>" + Label(lang) + "<br>" + (cpu ? "<span class=cpu>CPU</span>" : "")
+            + "<span class=wall>墙钟</span></th>";
+        if (memory) html += "<th scope=col>" + Label(lang) + "<br>峰值内存</th>";
     }
     html += "</tr></thead><tbody>";
     for (int i = 0; i < cases.Length(); i++) {
@@ -91,10 +95,11 @@ string CaseOverview(JsonValue cases) {
         var id = Escape(item.Get("case").AsString());
         html += "<tr" + AreaTag(item) + "><th scope=row><a href='#case-" + id + "'>" + CaseTitle(item) + "</a></th>";
         foreach (var lang in modes) {
-            if (PackageKey(lang) != "z42") continue;
-            html += "<td>" + OverviewValue(metrics, lang, "cpu_ns_per_op", "cpu")
-                + OverviewValue(metrics, lang, "wall_ns_per_op", "wall") + "</td><td>"
-                + OverviewValue(metrics, lang, "peak_mib", "memory") + "</td>";
+            if (memory && PackageKey(lang) != "z42") continue;
+            html += "<td>";
+            if (cpu) html += OverviewValue(metrics, lang, "cpu_ns_per_op", "cpu");
+            html += OverviewValue(metrics, lang, "wall_ns_per_op", "wall") + "</td>";
+            if (memory) html += "<td>" + OverviewValue(metrics, lang, "peak_mib", "memory") + "</td>";
         }
         html += "</tr>";
     }

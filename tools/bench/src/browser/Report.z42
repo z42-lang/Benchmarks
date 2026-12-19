@@ -46,7 +46,7 @@ void SaveBrowser(JsonValue report) {
     CheckBrowserReport(report);
     Directory.Create("artifacts/browser-wasm");
     File.WriteAllTextAtomic("artifacts/browser-wasm/summary.json", JsonValue.StringifyPretty(report));
-    File.WriteAllTextAtomic("artifacts/browser-wasm/report.html", BrowserHtml(report));
+    File.WriteAllTextAtomic("artifacts/browser-wasm/report.html", HtmlReport(report));
 }
 
 void CheckBrowserContract() {
@@ -56,7 +56,7 @@ void CheckBrowserContract() {
     for (int i = 0; i < plan.Length(); i++) {
         foreach (var key in ["case", "elements", "warmup"]) SameField(plan.At(i), desktop.At(i), key, "shared catalog");
     }
-    var cases = JsonValue.Parse("""[{"case":"basic.test","title":"A & B","metrics":{}}]""");
+    var cases = JsonValue.Parse("""[{"case":"basic.test","title":"A & B","track":"matched","elements":2,"iterations":1,"unit":"element","input_sha256":"sample","metrics":{}}]""");
     var rows = JsonValue.Parse("""[{"ops":2,"wall_ns":18}]""");
     foreach (var lang in ModeKeys(false, false)) {
         CollectBrowserSamples(cases, rows, lang, 0, 3);
@@ -67,9 +67,11 @@ void CheckBrowserContract() {
         Require(cases.At(0).Get("metrics").Get(lang).Get("wall_ns_per_op").AsDouble() == 5.0, "browser median");
         rows.At(0).Set("wall_ns", JsonValue.OfLong(18));
     }
-    var report = JsonValue.Parse("""{"versions":{"python":"Pyodide","csharp":".NET"},"browser":"test","commit":"abc","z42_commit":"def"}""");
+    var report = JsonValue.Parse("""{"versions":{"python":"Pyodide","csharp":".NET"},"browser":"test","rounds":3,"commit":"abc","z42_commit":"def"}""");
     report.Set("cases", cases);
-    var html = BrowserHtml(report);
-    Require(html.Contains("A &amp; B") && html.Contains("1 ×") && !html.Contains("JIT"), "browser HTML");
+    var html = HtmlReport(report);
+    Require(html.Contains("A &amp; B") && html.Contains("vs-python selected'>1</span>") && !html.Contains("JIT"), "browser HTML");
+    Require(html.Contains("用例概览") && html.Contains("#case-basic.test") && html.Contains("第 3 轮 · ns"), "browser details");
+    Require(html.Contains("for=\"cs\"") && !html.Contains("CPU 刻度") && !html.Contains("峰值字节") && !html.Contains("history.html"), "browser metrics");
     Require(PlatformNav(html, "../../index.html").Contains("../../index.html"), "browser navigation");
 }
