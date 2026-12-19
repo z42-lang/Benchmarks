@@ -1,12 +1,5 @@
 using System.Diagnostics;
 
-interface IWorkload
-{
-    int Size { get; }
-    long RunBatch(int count);
-    object? Output => null;
-}
-
 static class Runner
 {
     static long CpuTicks()

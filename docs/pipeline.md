@@ -13,7 +13,7 @@
                                                  └→ 按需上传 → 保存回执
 ```
 
-拟用 `z42 run tools/bench -- run --profile desktop --case basic.int_sum` 执行本地流程。默认止于本地报告。后续用 `upload <run-id> --destination <name>` 单独上传，CI 可显式启用自动上传。两个入口共用相同的归档与上传逻辑。
+拟用 `z42 run tools/bench --release -- run --profile desktop --case basic.int_sum` 执行本地流程。默认止于本地报告。后续用 `upload <run-id> --destination <name>` 单独上传，CI 可显式启用自动上传。两个入口共用相同的归档与上传逻辑。
 
 | 阶段 | z42 主控负责 | 输出与通过条件 |
 |---|---|---|
@@ -69,6 +69,6 @@
 
 ## 实施与验收顺序
 
-1. **桌面闭环**。按[目标配置](../profiles/linux-x64.smoke.json)运行 z42、C#、Python，验证答案一致、内核计时和内存隔离，再断网从归档重建报告。
+1. **桌面闭环**。按[共享用例清单](../profiles/cases.json)运行 z42、C#、Python，验证答案一致、内核计时和内存隔离，再断网从归档重建报告。
 2. **复用与扩展**。继续验证构建缓存失效和多轮配对。接入上传后验证重复提交、断线续传和摘要冲突。
 3. **宿主与设备**。分别验证桌面嵌入、远程部署和板级打包。用已知工作量核对计量后端，并演练错误板型、超预算、断电与缺失样本。

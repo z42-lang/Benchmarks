@@ -4,8 +4,11 @@ using Std.Json;
 
 void Main() {
     var args = Environment.GetCommandLineArgs();
-    var input = JsonValue.Parse(File.ReadAllText(args[0]));
+    bool browser = args.Length == 5 && args[4] == "browser";
+    var input = JsonValue.Parse(browser ? args[0] : File.ReadAllText(args[0]));
     var workload = Prepare(args[3], input);
-    var result = Measure(workload, Int32.Parse(args[1]), Int32.Parse(args[2]));
+    int loops = Int32.Parse(args[1]);
+    int warmup = Int32.Parse(args[2]);
+    var result = browser ? MeasureBrowser(workload, loops, warmup) : Measure(workload, loops, warmup);
     Console.WriteLine(JsonValue.Stringify(result));
 }

@@ -1,31 +1,48 @@
 # 多平台报告与发布
 
-一次站点发布只对应一个 Git 提交。首页列出本次收到且校验通过的目标。每张卡片打开本平台内的跨语言对比、版本趋势、运行稳定性和 JSON。跨平台只查阅数据，不合并样本或生成总排名。
+[平台首页](https://z42-lang.github.io/benchmarks/)汇总同一 Git 提交的 Linux x64 和 Browser WebAssembly 报告。CI 串行运行两个平台，全部校验通过才部署一次。任一平台失败都保留上次发布。各平台分别比较，不合并样本或计算跨平台排名。
 
-## 已实现的目录与数据契约
+## 平台与产物
 
-[目标注册表](../profiles/targets.json) 只列已接入的目标。当前为 Linux x64、GNU ABI、独立进程和 procfs 计量。每个目标用稳定的小写 ID 标识，允许字母、数字和连字符。改变 ABI、执行方式、计量口径或板型时分配新 ID。显示名称可以调整。注册表描述执行环境，语言版本和工作量由每次报告记录。
+[目标注册表](../profiles/targets.json)记录稳定 ID、运行方式、计量口径和报告类型。每个目标的文件位于 `platforms/<id>/`。站点根目录的 `index.html` 和 `platforms.json` 是平台索引，原 Linux 报告直链继续有效。
 
-| 相对路径 | 内容 |
-|---|---|
-| `index.html` | 平台选择页，所有链接相对当前站点 |
-| `platforms.json` | 格式版本、Git SHA、目标数组。每项含注册信息、相对目录、用例数和轮数 |
-| `platforms/<id>/report.html` | 当前平台的交互报告 |
-| `platforms/<id>/history.html` | Z42 版本趋势 |
-| `platforms/<id>/history.json` | 按 SDK 摘要去重的 Z42 中位数 |
-| `platforms/<id>/stability.html` | 当前 SDK 的 Z42 各轮读数 |
-| `platforms/<id>/summary.json`、`report.md` | 平台汇总和文本报告 |
-| 根目录同名六个报告文件 | 兼容原 Linux x64 直链，内容与对应平台目录相同 |
+| 目标 | 运行时 | 指标与产物 |
+|---|---|---|
+| linux-x64 | Z42 解释与 JIT、.NET、CPython 独立进程 | CPU、墙钟、峰值 RSS，提供 HTML、JSON、Markdown、Z42 历史和稳定性 |
+| browser-wasm | Chromium 内的 Z42 解释器、.NET Wasm、Pyodide 嵌入 CPython | 墙钟 ns/操作，提供 report.html 和含各轮原值的 summary.json |
 
-在仓库根目录先用 `z42 run tools/bench -- ci` 生成 `artifacts/commit/`，再运行 `z42 run tools/bench --no-build -- site commit`。输出为 `artifacts/site-<完整 SHA>/`，为避免混入旧文件，输出目录必须不存在。离线查看时保留目录层次。
+浏览器无法可靠分离进程 CPU 和峰值内存。Wasm 线性内存容量也不能当作 RSS。浏览器首版暂不提供历史和稳定性页。
 
-`site` 接受一个或多个 artifacts 下的直接子目录名，按传入顺序展示。每个目录含上述六个文件，summary.json 的 target 对应注册 ID，platform 为被测端报告的系统与架构。只接受同一 HEAD、格式 2、完整轮换（含 JIT 四轮，否则三轮）且用例非空的报告。拒绝平台不符、未注册、重复或缺少默认 Linux x64 目标的输入。只复制六个指定文件。输入 HTML 必须由受信任的基准任务生成，目录校验不提供 HTML 安全过滤。
+## 本地复现
+
+准备与 nightly 同一发布的 Linux x64 SDK、Node.js 22 或更新版本、npm、Chromium、jq 和 curl。所有命令从仓库根目录执行。CI 从一次发布查询中锁定 SDK、Wasm 归档摘要及 Z42 提交。手动运行时也请保持这三个值一致。
+
+```sh
+z42 run tools/bench --release -- prepare-ci
+npm ci --prefix src/browser/host --ignore-scripts --no-audit --no-fund
+export CHROME_BIN=$(command -v chromium)
+release=$(curl -fsSL https://api.github.com/repos/z42-lang/z42/releases/tags/nightly)
+export Z42_COMMIT=$(echo "$release" | jq -er '.body | capture("commit `(?<rev>[0-9a-f]{7,40})`").rev')
+export Z42_WASM_SHA256=$(echo "$release" | jq -er '.assets[] | select(.name=="z42-runtime-nightly-browser-wasm.tar.gz") | .digest | sub("^sha256:";"")')
+z42 run tools/bench --release --no-build -- browser
+z42 run tools/bench --release --no-build -- ci
+z42 run tools/bench --release --no-build -- site commit browser-wasm
+```
+
+仅验证浏览器时，运行到 `browser` 即可。浏览器报告写入 `artifacts/browser-wasm/`。合并站点输出到全新的 `artifacts/site-<完整 SHA>/`，离线查看请保留目录层次。只发布 Linux 时可运行 `site commit`。
+
+## 执行与计量
+
+- [共享用例清单](../profiles/cases.json)定义用例、元素数、预热和基准迭代数。[CasePlan](../tools/bench/src/CasePlan.z42)统一构造向量、正式输入、摘要与答案。[浏览器配置](../profiles/browser-wasm.json)按比例缩短正式批次，三种语言共用同一工作量。二分查找使用更长批次以降低时钟量化误差。
+- [Z42 控制器](../tools/bench/src/browser/)负责构建、顺序调度、校验和报告。先通过全部正确性向量，再轮换三次，每轮轮换起始语言。每种语言每轮启动独立无头 Chromium，仅允许从内存路由加载本地文件。启动、加载、解析、预热和输出序列化均在计时外。
+- [浏览器接口](../src/browser/host/)通过 Playwright 加载各语言适配器。Z42 使用官方 Release Wasm 和 Release 字节码。由于部分 Wasm 客户端时钟无法测得真实耗时，宿主在同步起止标记处读取 performance.now，包含两次标记间的少量调用开销。.NET 11 使用 Release 发布与 Stopwatch，未启用 AOT。Pyodide 加载共享 Python 注册表及用例，在嵌入的非调试 CPython 内使用 perf_counter_ns。
+- [Bundle](../tools/bench/src/Bundle.z42)按报告类型校验和发布文件。[Site](../tools/bench/src/Site.z42)核对 HEAD、平台和轮次，生成首页与返回链接。只接受本项目可信任务生成的报告。
 
 ## 接入后续平台
 
 1. 增加目标配置、工具链锁和运行后端，先验证正确性、计时边界和采集精度。构建主机与被测设备分别记录。注册新 ID，同时让被测端探测的系统、架构与目标一致。
 2. 将 CI 扩展为按目标运行的矩阵。每个任务只上传自己的 `benchmarks-<SHA>-<id>`，按 ID 下载到独立目录。单独的汇总任务从同一工作流运行按计划获取报告，调用一次 `site`，最后只部署一次。禁止各平台分别覆盖 Pages。
-3. 汇总前核对计划矩阵。必测目标失败时保留上次成功站点，检查页说明失败原因。可选设备离线或缺少语言时记录 unavailable 或 unsupported，不能拿旧提交补位，也不能按零计算。当前只有一个必测目标，尚未启用矩阵和缺测状态展示。
+3. 汇总前核对计划矩阵。必测目标失败时保留上次成功站点，检查页说明失败原因。可选设备离线或缺少语言时记录 unavailable 或 unsupported，不能拿旧提交补位，也不能按零计算。当前两个目标在同一任务内串行运行。
 4. 远程设备未来只回传受校验的结构化样本，使用可信 z42 工具重建公开页面。排除设备序列号、主机路径、凭据和原始日志。每次发布保存脱敏配置摘要、采样器版本、运行时摘要及样本来源供复核。
 
 ## 可比性与指标

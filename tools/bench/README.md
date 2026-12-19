@@ -2,7 +2,7 @@
 
 在仓库根目录执行。首次需要可用的 [z42 SDK](https://github.com/z42-lang/z42#quick-start)，默认使用 Linux x64 最新 nightly。首次引导由外部 SDK 完成，后续工具代码统一用 z42。运行时包留在本地，不提交二进制。
 
-| 命令（前缀为 `z42 run tools/bench --`） | 作用 |
+| 命令（前缀为 `z42 run tools/bench --release --`） | 作用 |
 |---|---|
 | check | 离线检查规格、参考页、答案 |
 | check --gaps | 同时输出未关联页面 |
@@ -12,6 +12,8 @@
 | probe [包名] | 只探测指定包的版本和库路径。省略包名时检查全部锁定包，首个缺失项会终止检查 |
 | prepare-ci | 下载并校验 CI 所需的四个锁定包 |
 | ci | 按当前 HEAD 完成轮换，写入 artifacts/commit/ |
+| browser | 在独立 Chromium 进程中验证和轮换三个嵌入式运行时，见[平台说明](../../docs/platforms.md) |
+| site commit browser-wasm | 校验两份报告并生成平台首页 |
 | smoke [用例 ID] | 构建三种语言的工程，运行全部用例或指定用例，归档并生成报告 |
 | report 运行目录名 | 离线重建 HTML、Markdown 和 JSON 报告 |
 | history 基线ID 后续ID … | 重新校验至少两次归档，生成趋势图和首尾变化表 |
@@ -22,7 +24,7 @@
 
 Linux x64 需要 tar、uname、getconf、可读的 procfs 和用于下载的 curl。使用 [根目录快速开始](../../README.md) 准备工具链。版本选择见[工具链说明](../../docs/toolchains.md)，构建和采样流程见[流水线](../../docs/pipeline.md)。
 
-在 GitHub Actions 的 **Summary** 查看对比表，或下载保留 30 天的 `benchmarks-<SHA>`，解压后打开 `report.html`。本地 `ci` 写入 `artifacts/commit/`。概览按所选基准同时展示时间与峰值内存的相对值。点用例名跳至详情，展开原始读数可查输入摘要和计时刻度。版本趋势和运行稳定性也可按领域筛选。
+在 GitHub Actions 的 **Summary** 查看对比表，或下载保留 30 天的 `benchmarks-<SHA>`，解压后打开 `index.html` 选择平台。本地 `ci` 写入 `artifacts/commit/`。概览按所选基准同时展示时间与峰值内存的相对值。点用例名跳至详情，展开原始读数可查输入摘要和计时刻度。版本趋势和运行稳定性也可按领域筛选。
 
 ## SDK 使用反馈
 

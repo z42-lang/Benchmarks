@@ -43,6 +43,8 @@ jobs:
           digest=$(jq -er '.assets[] | select(.name == "z42-sdk-nightly-linux-x64.tar.gz") | .digest | capture("^sha256:(?<hash>[0-9a-f]{64})$").hash' "$RUNNER_TEMP/release.json")
           revision=$(jq -er '.body | capture("commit `(?<rev>[0-9a-f]{7,40})`").rev' "$RUNNER_TEMP/release.json")
           echo "Z42_NIGHTLY_SHA256=$digest" >> "$GITHUB_ENV"
+          wasm=$(jq -er '.assets[] | select(.name == "z42-runtime-nightly-browser-wasm.tar.gz") | .digest | capture("^sha256:(?<hash>[0-9a-f]{64})$").hash' "$RUNNER_TEMP/release.json")
+          echo "Z42_WASM_SHA256=$wasm" >> "$GITHUB_ENV"
           echo "Z42_COMMIT=$revision" >> "$GITHUB_ENV"
           echo "Z42 nightly $revision · SHA-256 $digest" >> "$GITHUB_STEP_SUMMARY"
 
@@ -61,8 +63,15 @@ jobs:
 
       - name: Verify inputs and fetch locked packages
         run: |
-          z42 run tools/bench -- check
-          z42 run tools/bench --no-build -- prepare-ci
+          z42 run tools/bench --release -- check
+          z42 run tools/bench --release --no-build -- prepare-ci
+          npm ci --prefix src/browser/host --ignore-scripts --no-audit --no-fund
+
+      - name: Verify and measure embedded browser runtimes in isolation
+        run: |
+          CHROME_BIN=$(command -v google-chrome)
+          export CHROME_BIN
+          z42 run tools/bench --release --no-build -- browser
 
       - name: Restore published Z42 medians
         if: github.repository == 'z42-lang/benchmarks' && vars.BENCHMARK_PAGES != 'false'
@@ -81,20 +90,17 @@ jobs:
           ' artifacts/previous-linux-x64.json
 
       - name: Rotate all execution modes and write the job summary
-        run: z42 run tools/bench --no-build -- ci
+        run: z42 run tools/bench --release --no-build -- ci
+
+      - name: Build the platform catalog and check both reports
+        run: z42 run tools/bench --release --no-build -- site commit browser-wasm
 
       - name: Archive the validated report
         id: report
         uses: actions/upload-artifact@v7
         with:
           name: benchmarks-${{ github.sha }}
-          path: |
-            artifacts/commit/report.html
-            artifacts/commit/history.html
-            artifacts/commit/history.json
-            artifacts/commit/stability.html
-            artifacts/commit/report.md
-            artifacts/commit/summary.json
+          path: artifacts/site-${{ github.sha }}
           if-no-files-found: error
           retention-days: 30
 
@@ -103,10 +109,7 @@ jobs:
           REPORT_URL: ${{ steps.report.outputs.artifact-url }}
         run: |
           echo "::notice title=Benchmark report::Download and open report.html — $REPORT_URL"
-          echo "[Download report.html and history.html]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Build the platform catalog and check report bundles
-        run: z42 run tools/bench --no-build -- site commit
+          echo "[Download Linux and browser reports (open index.html)]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check Pages availability on main
         id: pages

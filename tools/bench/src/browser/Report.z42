@@ -1,0 +1,75 @@
+namespace Bench;
+using Std.IO;
+using Std.Json;
+
+void CheckBrowserReport(JsonValue report) {
+    CheckNightlyHash(report.Get("z42_sha256").AsString());
+    var cases = report.Get("cases");
+    var plan = PlatformPlan("browser-wasm").Get("cases");
+    Require(cases.Length() == plan.Length() && report.Get("rounds").AsLong() == 3, "incomplete browser coverage");
+    for (int i = 0; i < cases.Length(); i++) {
+        var item = cases.At(i);
+        SameField(item, plan.At(i), "case", "browser");
+        SameField(item, plan.At(i), "elements", "browser");
+        SameField(item, plan.At(i), "iterations", "browser");
+        long ops = item.Get("elements").AsLong() * item.Get("iterations").AsLong();
+        Require(ops > 0, "invalid browser operation count");
+        foreach (var lang in ModeKeys(false, false)) {
+            var metric = item.Get("metrics").Get(lang);
+            var times = metric.Get("wall_ns");
+            Require(times.Length() == 3, "missing browser samples");
+            for (int j = 0; j < 3; j++) Require(times.At(j).AsLong() > 0, "invalid browser time");
+            double value = CompleteMedian(times).AsDouble() / (double)ops;
+            Require(Math.Abs(value - metric.Get("wall_ns_per_op").AsDouble()) < 0.000001, "invalid browser median");
+        }
+    }
+}
+
+JsonValue BrowserReport(JsonValue cases, string digest) {
+    var git = new Process("git").Arg("rev-parse").Arg("HEAD").Run();
+    git.EnsureSuccess();
+    var report = JsonValue.OfObject();
+    report.Set("commit", JsonValue.OfString(git.Stdout.Trim()));
+    report.Set("target", JsonValue.OfString("browser-wasm"));
+    report.Set("platform", JsonValue.OfString("Chromium wasm32"));
+    report.Set("format", JsonValue.OfLong(2));
+    report.Set("z42_sha256", JsonValue.OfString(digest));
+    report.Set("z42_commit", JsonValue.OfString(Environment.GetEnvironmentVariable("Z42_COMMIT", "")));
+    report.Set("versions", JsonValue.OfObject());
+    var modes = ModeKeys(false, false);
+    report.Set("rounds", JsonValue.OfLong(modes.Length));
+    report.Set("cases", cases);
+    return report;
+}
+
+void SaveBrowser(JsonValue report) {
+    CheckBrowserReport(report);
+    Directory.Create("artifacts/browser-wasm");
+    File.WriteAllTextAtomic("artifacts/browser-wasm/summary.json", JsonValue.StringifyPretty(report));
+    File.WriteAllTextAtomic("artifacts/browser-wasm/report.html", BrowserHtml(report));
+}
+
+void CheckBrowserContract() {
+    var plan = PlatformPlan("browser-wasm").Get("cases");
+    var desktop = PlatformPlan("linux-x64.smoke").Get("cases");
+    Require(plan.Length() == desktop.Length(), "browser coverage mismatch");
+    for (int i = 0; i < plan.Length(); i++) {
+        foreach (var key in ["case", "elements", "warmup"]) SameField(plan.At(i), desktop.At(i), key, "shared catalog");
+    }
+    var cases = JsonValue.Parse("""[{"case":"basic.test","title":"A & B","metrics":{}}]""");
+    var rows = JsonValue.Parse("""[{"ops":2,"wall_ns":18}]""");
+    foreach (var lang in ModeKeys(false, false)) {
+        CollectBrowserSamples(cases, rows, lang, 0, 3);
+        rows.At(0).Set("wall_ns", JsonValue.OfLong(4));
+        CollectBrowserSamples(cases, rows, lang, 1, 3);
+        rows.At(0).Set("wall_ns", JsonValue.OfLong(10));
+        CollectBrowserSamples(cases, rows, lang, 2, 3);
+        Require(cases.At(0).Get("metrics").Get(lang).Get("wall_ns_per_op").AsDouble() == 5.0, "browser median");
+        rows.At(0).Set("wall_ns", JsonValue.OfLong(18));
+    }
+    var report = JsonValue.Parse("""{"versions":{"python":"Pyodide","csharp":".NET"},"browser":"test","commit":"abc","z42_commit":"def"}""");
+    report.Set("cases", cases);
+    var html = BrowserHtml(report);
+    Require(html.Contains("A &amp; B") && html.Contains("1 ×") && !html.Contains("JIT"), "browser HTML");
+    Require(PlatformNav(html, "../../index.html").Contains("../../index.html"), "browser navigation");
+}

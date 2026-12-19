@@ -62,27 +62,6 @@ Process Candidate(JsonValue paths, string language) {
     return new Process(paths.Get("python").AsString()).Arg("-IBS").Arg("src/python/main.py");
 }
 
-// Array kernels consume a rotating element per call, then emit the entire last
-// result outside the clock. Warmup and measurement each start at index zero.
-long BatchChecksum(JsonValue expected, long count) {
-    if (!expected.IsArray()) return expected.AsLong() * count;
-    int n = expected.Length();
-    if (n == 0) return 0;
-    long sum = 0;
-    for (int i = 0; i < n; i++) {
-        long times = count / n;
-        if (i < count % n) times++;
-        sum += times * expected.At(i).AsLong();
-    }
-    return sum;
-}
-
-bool Matches(JsonValue row, JsonValue expected, long size, long loops, long warmup) {
-    if (row.Get("ops").AsLong() != size * loops) return false;
-    if (row.Get("checksum").AsLong() != BatchChecksum(expected, loops) + BatchChecksum(expected, warmup)) return false;
-    return !expected.IsArray() || (row.ContainsKey("output") && JsonValue.Stringify(row.Get("output")) == JsonValue.Stringify(expected));
-}
-
 void Sample(JsonValue paths, string language, string dir, string file, string phase,
             string name, int size, JsonValue expected, int loops, int warmup) {
     var id = name + "-" + language + "-" + phase;
@@ -108,33 +87,22 @@ void Sample(JsonValue paths, string language, string dir, string file, string ph
 }
 
 void PrepareCase(JsonValue config, string root) {
-    var name = config.Get("case").AsString();
-    long size = config.Get("elements").AsLong();
-    long loops = config.Get("iterations").AsLong();
-    long warmup = config.Get("warmup").AsLong();
-    Require(size > 0 && size <= 1000000 && loops > 0 && loops <= 2147483647 / size && warmup >= 0 && warmup < 1000000, "bad workload");
-    var spec = LoadSpec(name);
-    var data = Workload(spec, (int)size);
-    Require(InputSize(spec, data) == size, name + " workload size");
-    var dir = root + name + "/";
+    var inputs = PrepareInputs(config);
+    var dir = root + config.Get("case").AsString() + "/";
     Directory.Create(dir);
-    foreach (var field in ["title", "version", "track", "unit"]) config.Set(field, spec.Get(field));
     var checks = JsonValue.OfArray();
-    var vectors = spec.Get("vectors");
+    var vectors = inputs.Get("checks");
     for (int i = 0; i < vectors.Length(); i++) {
         var vector = vectors.At(i);
-        var input = VectorInput(vector, name);
         var check = JsonValue.OfObject();
-        int length = InputSize(spec, input);
-        check.Set("elements", JsonValue.OfLong(length));
+        check.Set("elements", vector.Get("elements"));
         check.Set("expected", vector.Get("expected"));
         checks.Add(check);
-        File.WriteAllText(dir + "verify-" + i.ToString() + ".json", JsonValue.Stringify(input));
+        File.WriteAllText(dir + "verify-" + i.ToString() + ".json", JsonValue.Stringify(vector.Get("input")));
     }
     config.Set("checks", checks);
-    config.Set("expected", Oracle(spec, data));
-    File.WriteAllText(dir + "input.json", JsonValue.Stringify(data));
-    config.Set("input_sha256", JsonValue.OfString(Sha256.HashHex(File.ReadAllBytes(dir + "input.json"))));
+    config.Set("expected", inputs.Get("expected"));
+    File.WriteAllText(dir + "input.json", JsonValue.Stringify(inputs.Get("data")));
 }
 
 void Smoke(string selected) {
@@ -146,7 +114,7 @@ string RunSmoke(string selected, string candidate, int rotation) {
     var platform = new Process("uname").Arg("-sm").Run();
     platform.EnsureSuccess();
     Require(platform.Stdout.Trim() == "Linux x86_64", "smoke requires Linux x64");
-    var plan = JsonValue.Parse(File.ReadAllText("profiles/linux-x64.smoke.json"));
+    var plan = PlatformPlan("linux-x64.smoke");
     if (candidate != "") plan.Set("z42", JsonValue.OfString(candidate));
     plan.Set("rotation", JsonValue.OfLong(rotation));
     var all = plan.Get("cases");

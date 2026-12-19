@@ -1,0 +1,24 @@
+namespace Bench;
+using Std.IO;
+using Std.Crypto;
+using Std.Json;
+
+void BuildBrowser(JsonValue plan, string digest) {
+    var root = "artifacts/bweb/";
+    Directory.Create(root);
+    CheckNightlyHash(digest);
+    var archive = root + "runtime-nightly-browser-wasm.tgz";
+    if (!File.Exists(archive) || Sha256.HashHex(File.ReadAllBytes(archive)) != digest) {
+        new Process("curl").Arg("-fsSL").Arg("--retry").Arg("3").Arg("-o").Arg(archive)
+            .Arg("https://github.com/z42-lang/z42/releases/download/nightly/z42-runtime-nightly-browser-wasm.tar.gz").Run().EnsureSuccess();
+    }
+    Require(Sha256.HashHex(File.ReadAllBytes(archive)) == digest, "wrong Wasm runtime");
+    Directory.Create(root + "rt");
+    new Process("tar").Arg("-xzf").Arg(archive).Arg("-C").Arg(root + "rt").Run().EnsureSuccess();
+    Require(File.ReadAllText(root + "rt/manifest.toml").Contains("profile = \"release\""), "need Release WASM");
+    new Process("z42").Arg("build").Arg("src/z42").Arg("--release").Run().EnsureSuccess();
+    var sdk = Installed(ReadLock(), plan.Get("dotnet_sdk").AsString());
+    Dotnet(sdk).Arg("publish").Arg("src/browser/csharp").Arg("-c").Arg("Release")
+        .Arg("-o").Arg(Environment.GetCurrentDirectory() + "/" + root + "dotnet")
+        .Arg("-p:NuGetAudit=false").Arg("-m:1").Arg("-nr:false").Arg("-p:UseSharedCompilation=false").Run().EnsureSuccess();
+}

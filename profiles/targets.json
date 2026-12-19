@@ -7,6 +7,18 @@
     "arch": "x86_64",
     "abi": "gnu",
     "mode": "process",
+    "report": "desktop-history",
     "measurement": "procfs-ticks-vmhwm-v1"
+  },
+  {
+    "id": "browser-wasm",
+    "label": "Browser WebAssembly",
+    "platform": "Chromium wasm32",
+    "os": "browser",
+    "arch": "wasm32",
+    "abi": "WebAssembly",
+    "mode": "embedded",
+    "report": "browser-wall",
+    "measurement": "chromium-wall-v1"
   }
 ]

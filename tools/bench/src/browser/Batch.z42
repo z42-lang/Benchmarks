@@ -1,0 +1,52 @@
+namespace Bench;
+using Std.IO;
+using Std.Json;
+
+JsonValue BrowserRequest(string id, JsonValue input, long loops, long warmup) {
+    var req = JsonValue.OfObject();
+    req.Set("case", JsonValue.OfString(id));
+    req.Set("input", input);
+    req.Set("loops", JsonValue.OfLong(loops));
+    req.Set("warmup", JsonValue.OfLong(warmup));
+    return req;
+}
+
+JsonValue BrowserBatch(string language, string path, JsonValue requests, JsonValue expected, JsonValue report) {
+    var child = new Process("node").Arg("src/browser/host/bridge.mjs").Arg(language).Arg(path).Timeout(240000).Run();
+    child.EnsureSuccess();
+    var batch = JsonValue.Parse(child.Stdout);
+    if (report.ContainsKey("browser")) SameField(batch, report, "browser", language);
+    report.Set("browser", batch.Get("browser"));
+    var versions = report.Get("versions");
+    if (versions.ContainsKey(language)) Require(versions.Get(language).AsString() == batch.Get("version").AsString(), "runtime changed");
+    versions.Set(language, batch.Get("version"));
+    var rows = batch.Get("rows");
+    Require(rows.Length() == requests.Length(), language + " incomplete browser results");
+    for (int i = 0; i < rows.Length(); i++) {
+        var req = requests.At(i);
+        var id = req.Get("case").AsString();
+        var size = InputSize(LoadSpec(id), req.Get("input"));
+        Require(Matches(rows.At(i), expected.At(i), size, req.Get("loops").AsLong(), req.Get("warmup").AsLong()),
+            language + " wrong browser result " + id + " #" + i.ToString());
+    }
+    return rows;
+}
+
+void CollectBrowserSamples(JsonValue cases, JsonValue rows, string lang, int round, int count) {
+    for (int i = 0; i < cases.Length(); i++) {
+        var metrics = cases.At(i).Get("metrics");
+        if (round == 0) {
+            var m = JsonValue.OfObject();
+            m.Set("wall_ns", JsonValue.OfArray());
+            metrics.Set(lang, m);
+        }
+        var row = rows.At(i);
+        var times = metrics.Get(lang).Get("wall_ns");
+        Require(row.Get("wall_ns").AsLong() > 0, "unresolved browser timer " + lang);
+        times.Add(row.Get("wall_ns"));
+        if (round == count - 1) {
+            double median = CompleteMedian(times).AsDouble();
+            metrics.Get(lang).Set("wall_ns_per_op", JsonValue.OfDouble(median / (double)row.Get("ops").AsLong()));
+        }
+    }
+}

@@ -1,0 +1,17 @@
+namespace Candidate;
+using Std.Json;
+using Std.IO;
+
+// The browser host timestamps these synchronous callbacks with performance.now.
+// The WASM guest clock cannot supply elapsed wall time on every runtime.
+JsonValue MeasureBrowser(Workload workload, int loops, int warmup) {
+    long checksum = workload.RunBatch(warmup);
+    Console.WriteLine("begin");
+    checksum += workload.RunBatch(loops);
+    Console.WriteLine("end");
+    var result = JsonValue.OfObject();
+    workload.WriteOutput(result);
+    result.Set("checksum", JsonValue.OfLong(checksum));
+    result.Set("ops", JsonValue.OfLong(workload.Size() * loops));
+    return result;
+}
