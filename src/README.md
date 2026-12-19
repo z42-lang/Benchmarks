@@ -10,7 +10,9 @@
 
 其他引擎、AOT、PyPy、原生扩展加速均登记独立变体。语言工程不负责计算跨语言比值。
 
-浏览器与桌面共用三种语言的注册表及用例。浏览器入口只适配运行时接口与计量，详见[平台说明](../docs/platforms.md)。
+桌面和浏览器共用三种语言的注册表及用例。各工程的 `platforms/browser/` 只负责浏览器适配。C# 使用同一个 [Candidate.csproj](csharp/Candidate.csproj)，发布时通过 `-r browser-wasm` 切换 SDK 和入口。C# 与 Python 在两个平台分别复用各自的 Runner，只有 Linux 读取 procfs。
+
+[Z42 控制器](../tools/bench/src/browser/) 生成运行时资源清单，[浏览器宿主](../tools/bench/platforms/browser/) 按清单加载适配器。每个适配器导出 `load`，返回版本和统一的 `measure(id, json, loops, warmup)` 函数。详见[平台说明](../docs/platforms.md)。
 
 ## 新增用例
 

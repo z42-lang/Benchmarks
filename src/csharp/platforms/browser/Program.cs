@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices.JavaScript;
 using System.Text.Json;
 
@@ -14,12 +13,6 @@ public static partial class Program
     {
         using var input = JsonDocument.Parse(json);
         var workload = Registry.Prepare(id, input.RootElement);
-        long checksum = workload.RunBatch(warmup);
-        long start = Stopwatch.GetTimestamp();
-        checksum += workload.RunBatch(loops);
-        long elapsed = (long)Stopwatch.GetElapsedTime(start).TotalNanoseconds;
-        return JsonSerializer.Serialize(new {
-            checksum, output = workload.Output, ops = workload.Size * loops, wall_ns = elapsed
-        });
+        return JsonSerializer.Serialize(Runner.Measure(workload, loops, warmup));
     }
 }

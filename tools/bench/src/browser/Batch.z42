@@ -12,7 +12,7 @@ JsonValue BrowserRequest(string id, JsonValue input, long loops, long warmup) {
 }
 
 JsonValue BrowserBatch(string language, string path, JsonValue requests, JsonValue expected, JsonValue report) {
-    var child = new Process("node").Arg("src/browser/host/bridge.mjs").Arg(language).Arg(path).Timeout(240000).Run();
+    var child = new Process("node").Arg(BrowserHost() + "bridge.mjs").Arg(BrowserHost() + language + ".json").Arg(path).Timeout(240000).Run();
     child.EnsureSuccess();
     var batch = JsonValue.Parse(child.Stdout);
     if (report.ContainsKey("browser")) SameField(batch, report, "browser", language);

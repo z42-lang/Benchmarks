@@ -28,7 +28,8 @@ void BrowserBench() {
         expected.Add(inputs.Get("expected"));
         item.Set("metrics", JsonValue.OfObject());
     }
-    var path = "artifacts/bweb/requests.json";
+    Directory.Create("artifacts/runs/browser-wasm");
+    var path = "artifacts/runs/browser-wasm/requests.json";
     File.WriteAllText(path, JsonValue.Stringify(verify));
     foreach (var lang in modes) {
         Console.WriteLine("browser verify " + lang);

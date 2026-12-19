@@ -19,7 +19,6 @@
 
 ```sh
 z42 run tools/bench --release -- prepare-ci
-npm ci --prefix src/browser/host --ignore-scripts --no-audit --no-fund
 export CHROME_BIN=$(command -v chromium)
 release=$(curl -fsSL https://api.github.com/repos/z42-lang/z42/releases/tags/nightly)
 export Z42_COMMIT=$(echo "$release" | jq -er '.body | capture("commit `(?<rev>[0-9a-f]{7,40})`").rev')
@@ -29,13 +28,13 @@ z42 run tools/bench --release --no-build -- ci
 z42 run tools/bench --release --no-build -- site commit browser-wasm
 ```
 
-仅验证浏览器时，运行到 `browser` 即可。浏览器报告写入 `artifacts/browser-wasm/`。合并站点输出到全新的 `artifacts/site-<完整 SHA>/`，离线查看请保留目录层次。只发布 Linux 时可运行 `site commit`。
+执行 `browser` 时，Z42 自动在 `artifacts/dependencies/browser/` 下按锁文件安装 Pyodide 和 Playwright。仅验证浏览器时，运行到 `browser` 即可。浏览器报告写入 `artifacts/browser-wasm/`。合并站点输出到全新的 `artifacts/site-<完整 SHA>/`，离线查看请保留目录层次。只发布 Linux 时可运行 `site commit`。
 
 ## 执行与计量
 
 - [共享用例清单](../profiles/cases.json)定义用例、元素数、预热和基准迭代数。[CasePlan](../tools/bench/src/CasePlan.z42)统一构造向量、正式输入、摘要与答案。[浏览器配置](../profiles/browser-wasm.json)按比例缩短正式批次，三种语言共用同一工作量。二分查找使用更长批次以降低时钟量化误差。
 - [Z42 控制器](../tools/bench/src/browser/)负责构建、顺序调度、校验和报告。先通过全部正确性向量，再轮换三次，每轮轮换起始语言。每种语言每轮启动独立无头 Chromium，仅允许从内存路由加载本地文件。启动、加载、解析、预热和输出序列化均在计时外。
-- [浏览器接口](../src/browser/host/)通过 Playwright 加载各语言适配器。Z42 使用官方 Release Wasm 和 Release 字节码。由于部分 Wasm 客户端时钟无法测得真实耗时，宿主在同步起止标记处读取 performance.now，包含两次标记间的少量调用开销。.NET 11 使用 Release 发布与 Stopwatch，未启用 AOT。Pyodide 加载共享 Python 注册表及用例，在嵌入的非调试 CPython 内使用 perf_counter_ns。
+- [浏览器宿主](../tools/bench/platforms/browser/)通过 Playwright 加载各语言适配器。Z42 使用官方 Release Wasm 和 Release 字节码。由于部分 Wasm 客户端时钟无法测得真实耗时，宿主在同步起止标记处读取 performance.now，包含两次标记间的少量调用开销。.NET 11 使用 Release 发布与 Stopwatch，未启用 AOT。Pyodide 加载共享 Python 注册表及用例，在嵌入的非调试 CPython 内使用 perf_counter_ns。
 - [Bundle](../tools/bench/src/Bundle.z42)按报告类型校验和发布文件。[Site](../tools/bench/src/Site.z42)核对 HEAD、平台和轮次，生成首页与返回链接。只接受本项目可信任务生成的报告。
 
 ## 接入后续平台

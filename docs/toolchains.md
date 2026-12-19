@@ -15,6 +15,17 @@
 
 CPython 使用第三方可搬移构建，报告保留发行来源、构建标志与 ABI。默认不加入系统 PATH。添加版本时核对发布方摘要与目标架构，再审查锁文件差异。nightly 地址会滚动。，摘要变化时拒绝安装。应留存旧包，或将 URL 指向相同摘要的不可变镜像。不能用同名新包覆盖历史版本。
 
+## 产物目录
+
+| 仓库相对路径 | 用途 |
+|---|---|
+| `artifacts/toolchains/<摘要>/` | Z42 SDK、Z42 Wasm 运行时、.NET SDK 与运行时、桌面 CPython。CI 的引导和被测程序共用同一份 Z42 SDK |
+| `artifacts/dependencies/` | dotnet 的 NuGet 缓存、npm 下载缓存、浏览器宿主的锁定依赖及资源清单 |
+| `artifacts/build/` | CI 控制器与被测程序的 Z42 Release 字节码，C# 桌面构建与 browser-wasm 发布目录。不同目标分别存放中间文件 |
+| `artifacts/runs/browser-wasm/` | 浏览器批量请求。发布报告仍写入 `artifacts/browser-wasm/` |
+
+Node.js、Chromium 和本地引导用的 z42 由宿主提供。Pyodide 的 CPython Wasm 随 npm 依赖安装，.NET Wasm 运行时经 NuGet 还原后随 C# 工程发布。
+
 ## 已实现的准备流程
 
 每次 `prepare-ci` 或 `fetch z42-nightly` 通过官方 nightly 的 Linux x64 资产解析 SHA-256。CI 引导步骤将本次校验值传给 z42，避免重新解析时发布物已更新。下载、解压和版本探测成功后原子写入 `artifacts/toolchains/nightly.json`。每轮按此摘要定位 SDK，版本显示在报告中，`summary.json` 记录 `z42_sha256`。本地复测可从缓存复用同一构建。缺少摘要或校验失败时停止，不回退到稳定版。

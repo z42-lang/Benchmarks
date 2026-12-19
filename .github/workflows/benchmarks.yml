@@ -55,23 +55,23 @@ jobs:
           asset=z42-sdk-nightly-linux-x64.tar.gz
           digest=$Z42_NIGHTLY_SHA256
           archive="artifacts/toolchains/$digest.tar.gz"
-          mkdir -p artifacts/toolchains "$RUNNER_TEMP/z42"
+          mkdir -p "artifacts/toolchains/$digest"
           curl -fsSL --retry 3 --max-time 180 --proto '=https' -o "$archive" "https://github.com/z42-lang/z42/releases/download/nightly/$asset"
           echo "$digest  $archive" | sha256sum --check
-          tar -xzf "$archive" -C "$RUNNER_TEMP/z42"
-          echo "$RUNNER_TEMP/z42" >> "$GITHUB_PATH"
+          tar -xzf "$archive" -C "artifacts/toolchains/$digest"
+          echo "$GITHUB_WORKSPACE/artifacts/toolchains/$digest" >> "$GITHUB_PATH"
 
       - name: Verify inputs and fetch locked packages
         run: |
-          z42 run tools/bench --release -- check
-          z42 run tools/bench --release --no-build -- prepare-ci
-          npm ci --prefix src/browser/host --ignore-scripts --no-audit --no-fund
+          z42 build tools/bench --release --output-dir artifacts/build/bench
+          z42 run artifacts/build/bench/bench.zpkg -- check
+          z42 run artifacts/build/bench/bench.zpkg -- prepare-ci
 
       - name: Verify and measure embedded browser runtimes in isolation
         run: |
           CHROME_BIN=$(command -v google-chrome)
           export CHROME_BIN
-          z42 run tools/bench --release --no-build -- browser
+          z42 run artifacts/build/bench/bench.zpkg -- browser
 
       - name: Restore published Z42 medians
         if: github.repository == 'z42-lang/benchmarks' && vars.BENCHMARK_PAGES != 'false'
@@ -90,10 +90,10 @@ jobs:
           ' artifacts/previous-linux-x64.json
 
       - name: Rotate all execution modes and write the job summary
-        run: z42 run tools/bench --release --no-build -- ci
+        run: z42 run artifacts/build/bench/bench.zpkg -- ci
 
       - name: Build the platform catalog and check both reports
-        run: z42 run tools/bench --release --no-build -- site commit browser-wasm
+        run: z42 run artifacts/build/bench/bench.zpkg -- site commit browser-wasm
 
       - name: Archive the validated report
         id: report

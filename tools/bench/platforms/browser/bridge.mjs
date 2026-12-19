@@ -1,34 +1,17 @@
 // Browser-only bindings. The Z42 controller supplies ordered requests and
 // independently checks every result. Each invocation owns a fresh Chromium.
 import { chromium } from 'playwright-core';
-import { readFile, readdir } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
 
-const [language, plan] = process.argv.slice(2);
-const root = 'artifacts/bweb';
-const files = new Map();
+const [manifest, plan] = process.argv.slice(2);
+const assets = JSON.parse(await readFile(manifest, "utf8"));
+const files = new Map(Object.entries(assets.files));
 const sources = {};
-if (language === 'z42-interp') {
-    for (const name of await readdir(root + '/rt/libs')) {
-        if (name.endsWith('.zpkg')) files.set(name, root + '/rt/libs/' + name);
-    }
-    files.set('candidate.zpkg', 'src/z42/artifacts/release/dist/candidate.zpkg');
-    for (const name of ['z42.js', 'z42.wasm']) files.set(name, root + '/rt/pkg-web/' + name);
-} else if (language === 'python') {
-    const dir = 'src/browser/host/node_modules/pyodide';
-    for (const name of await readdir(dir)) files.set(name, join(dir, name));
-    for (const name of await readdir('src/python', {recursive: true})) {
-        if (name === 'registry.py' || (name.startsWith('cases/') && name.endsWith('.py'))) {
-            sources[name] = await readFile(join('src/python', name), 'utf8');
-        }
-    }
-    sources.entry = await readFile('src/browser/python.py', 'utf8');
-} else if (language === 'csharp') {
-    const dir = root + '/dotnet/wwwroot/_framework';
-    for (const name of await readdir(dir)) files.set(name, join(dir, name));
-} else throw Error(language);
+for (const [name, path] of Object.entries(assets.sources)) {
+    sources[name] = await readFile(path, "utf8");
+}
 
-files.set('adapter.mjs', 'src/browser/host/' + language + '.mjs');
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || '/usr/bin/chromium'});
 try {
     const page = await browser.newPage({serviceWorkers: 'block'});

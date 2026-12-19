@@ -7,12 +7,14 @@ def cpu_ticks():
     return int(fields[11]) + int(fields[12])
 
 
-def measure(workload, loops, warmup):
+def measure(workload, loops, warmup, *, procfs=True):
     checksum = workload.run_batch(warmup)
-    before = cpu_ticks()
+    before = cpu_ticks() if procfs else None
     start = time.perf_counter_ns()
     checksum += workload.run_batch(loops)
     elapsed = time.perf_counter_ns() - start
+    if not procfs:
+        return dict(checksum=checksum, output=workload.output, ops=workload.size * loops, wall_ns=elapsed)
     cpu = cpu_ticks() - before
     status = Path("/proc/self/status").read_text().splitlines()
     peak = next(line for line in status if line.startswith("VmHWM:"))
