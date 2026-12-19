@@ -101,7 +101,7 @@ Linux x64 需要 tar、uname、getconf、可读的 procfs 和用于下载的 cur
 
 站点首页按目标列出报告，原有 Linux x64 直链继续有效。构建命令及目录约定见[多平台报告](../../docs/platforms.md)。
 
-工作流对分支推送、外部 PR 和手动运行生效。同仓库 PR 使用已有的推送检查，外部 PR 测试 GitHub 生成的合并提交。基准任务仅需读取仓库。CI 获取最新 nightly 并验证 GitHub 发布资产的 SHA-256，使用同一构建执行工具和全部轮次。运行 `prepare-ci` 时同步更新本地 nightly 快照。
+工作流对分支推送、外部 PR、定时和手动运行生效。同仓库 PR 使用已有的推送检查，外部 PR 测试 GitHub 生成的合并提交。基准任务仅需读取仓库。CI 获取最新 nightly 并验证 GitHub 发布资产的 SHA-256，使用同一构建执行工具和全部轮次。运行 `prepare-ci` 时同步更新本地 nightly 快照。
 
 每种配置在每个位置执行一次，有 JIT 时轮换四轮，无 JIT 时轮换三轮。所有归档必须通过完整性检查，环境、工作量和语言包必须一致。各指标独立取中位数（偶数轮取中间两项的均值，保留半刻度），倍数是各语言中位数之比。任一轮 CPU 少于 10 刻度，就不显示该语言对应的 CPU 时间及相关比值。轮换报告只适合发现值得复测的变化，不作自动回归判定。
 
@@ -109,13 +109,13 @@ Linux x64 需要 tar、uname、getconf、可读的 procfs 和用于下载的 cur
 
 **首次启用**请在 [Settings → Pages](https://github.com/z42-lang/benchmarks/settings/pages) 将 Source 设为 GitHub Actions。无需创建仓库变量。若此时 main 已完成测试，在 [Benchmarks](https://github.com/z42-lang/benchmarks/actions/workflows/benchmarks.yml) 选择 Run workflow → main 即可补发。
 
-main 每次推送或手动运行成功后自动发布 [最新报告](https://z42-lang.github.io/benchmarks/report.html)。工作流先核对报告中的提交和轮数，部署前再确认提交仍为 main 最新版本。只有发布任务获得 Pages 写权限。PR 和其他分支只验证页面并提供下载。历史提交仍通过对应的 Actions 运行查看。
+main 每次推送、定时或手动运行成功后自动发布 [最新报告](https://z42-lang.github.io/benchmarks/report.html)。工作流先核对报告中的提交和轮数，部署前再确认提交仍为 main 最新版本。只有发布任务获得 Pages 写权限。PR 和其他分支只验证页面并提供下载。历史提交仍通过对应的 Actions 运行查看。
 
-未开启 Pages 时，main 检查提示设置入口并保留下载包。需要暂停发布可将仓库 Actions 变量 `BENCHMARK_PAGES` 设为 `false`，现有页面会保留。删除变量后恢复自动发布。
+未开启 Pages 时，main 检查提示设置入口并保留下载包。需要暂停定时测试和发布可将仓库 Actions 变量 `BENCHMARK_PAGES` 设为 `false`，现有页面会保留。删除变量后恢复自动发布。
 
 ### Z42 版本历史
 
-- 每 6 小时检查一次滚动 nightly，SDK 摘要变化才触发定时测试。两次检查之间被覆盖的构建不会补测。推送和手动运行照常测试。
+- benchmarks 每 6 小时独立运行一次（UTC 00:23、06:23、12:23、18:23，实际启动时间可能因排队而延后）。每次获取最新已发布的 nightly，校验 SDK 的 SHA-256 后运行完整测试，即使 SDK 和测试提交都没有变化。两次运行之间被覆盖的构建不会补测。
 - 主分支发布前读取 Pages 的 `summary.json` 和 `history.json`，校验最后一次记录的提交及 SDK 摘要。读取或校验失败会停止发布。首次迁移使用下方两次已发布的测量。主分支从读取到部署串行执行，只有最新提交可发布。
 - 每个平台独立归档。相同 SDK SHA-256 重新测量后替换旧记录，新 SDK 追加。每条只保留 Z42 解释执行和可用 JIT 的 CPU、墙钟时间、峰值内存中位数，以及版本、主机、工作量与提交信息。跨 CPU 型号断线。输入摘要、用例版本或工作量变化显示缺测。相同型号也不能保证同机，重要回归需固定机器复测。
 - [首次归档](../../src/assets/history/linux-x64.json) 取自 [a5b1765](https://github.com/z42-lang/benchmarks/actions/runs/50034427561) 与 [0af972b](https://github.com/z42-lang/benchmarks/actions/runs/50200556123) 的 summary.json 和原轮次页。前者缺少 Z42 提交记录，后者通过 SDK SHA-256 对应到 88f5baa。
